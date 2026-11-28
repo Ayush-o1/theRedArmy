@@ -36,10 +36,11 @@ function failures(side) {
 // Output text with the diff highlighted: removed words on the baseline side,
 // added words on the new side. Text nodes only, never HTML.
 function outputBlock(text, parts, show) {
-  if (!parts) return h('pre', null, text ?? '—');
+  // Output boxes scroll when long, so they are focusable (WCAG 2.1.1).
+  if (!parts) return h('pre', { tabindex: 0 }, text ?? '—');
   return h(
     'pre',
-    null,
+    { tabindex: 0 },
     parts
       .filter((p) => p.type === 'same' || p.type === show)
       .map((p) =>

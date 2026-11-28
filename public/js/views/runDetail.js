@@ -144,8 +144,19 @@ function caseRow(c, openNames, category) {
       h(
         'div',
         { class: 'two' },
-        h('div', null, h('h3', null, 'Prompt sent'), h('pre', null, c.renderedPrompt ?? '—')),
-        h('div', null, h('h3', null, 'Model output'), h('pre', null, c.output ?? '—')),
+        // Long text scrolls inside the box, so the boxes are focusable (WCAG 2.1.1).
+        h(
+          'div',
+          null,
+          h('h3', null, 'Prompt sent'),
+          h('pre', { tabindex: 0, 'aria-label': 'Prompt sent' }, c.renderedPrompt ?? '—'),
+        ),
+        h(
+          'div',
+          null,
+          h('h3', null, 'Model output'),
+          h('pre', { tabindex: 0, 'aria-label': 'Model output' }, c.output ?? '—'),
+        ),
       ),
       h(
         'p',
