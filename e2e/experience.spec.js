@@ -6,17 +6,20 @@ import AxeBuilder from '@axe-core/playwright';
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 async function expectNoAxeViolations(page, name) {
-  const builder = new AxeBuilder({ page }).withTags(WCAG_TAGS);
-  // axe's default mode opens and closes a helper page to assemble results; in
-  // CI's Firefox the next action on the original page then crashed it.
-  // Legacy mode runs entirely inside the page under test. Its limitation
-  // (cross-origin iframes) does not apply: the app has no iframes.
-  if (page.context().browser()?.browserType().name() === 'firefox') builder.setLegacyMode(true);
-  const { violations } = await builder.analyze();
+  const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   const summary = violations.map(
     (v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
   );
   expect(summary, `axe violations on ${name}`).toEqual([]);
+  // In CI's Firefox, the page process crashed at the first heavy DOM update
+  // after an axe scan of the same document (reproduced on four runs, with
+  // axe in both standard and legacy mode; never after a fresh load, never
+  // without axe, never in Chromium or WebKit). A reload keeps the route and
+  // the session and gives the rest of the test a fresh document.
+  if (page.context().browser()?.browserType().name() === 'firefox') {
+    await page.reload();
+    await page.waitForLoadState('networkidle');
+  }
 }
 
 async function signUp(page, name) {
