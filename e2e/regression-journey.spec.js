@@ -14,10 +14,11 @@ test('a prompt change that breaks a test case is caught as a regression', async 
   await page.getByRole('button', { name: 'Create account' }).click();
 
   await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
-  await expect(page.getByText('No projects yet')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Start from an example' })).toBeVisible();
   await page.getByLabel('Project name').fill('E2E project');
   await page.getByRole('button', { name: 'Create project' }).click();
-  await expect(page.getByText('Almost ready to run')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Get started' })).toBeVisible();
+  await expect(page.getByText('0 of 4 done')).toBeVisible();
 
   // Provider: the simulated one (no API key needed). It echoes the prompt.
   await page.getByRole('link', { name: 'Providers' }).first().click();
@@ -51,11 +52,13 @@ test('a prompt change that breaks a test case is caught as a regression', async 
   await page.getByRole('button', { name: 'Add case' }).click();
   await expect(page.getByRole('cell', { name: 'refund', exact: true })).toBeVisible();
 
-  // Run v1: everything passes.
+  // Run v1: everything passes. With no runs yet, the New run panel is open.
   await page.getByRole('link', { name: 'Runs' }).first().click();
-  await expect(page.getByRole('heading', { name: 'Start a run' })).toBeVisible();
+  await expect(page.getByText('3 of 4 done')).toBeVisible();
   await page.getByRole('button', { name: 'Start run' }).click();
-  await expect(page.getByText('Gate passed: every case passed')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Gate passed: every case passed', { exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
   const v1Url = page.url();
   const v1Id = v1Url.split('/').pop();
 
@@ -67,24 +70,40 @@ test('a prompt change that breaks a test case is caught as a regression', async 
   await page.getByRole('button', { name: 'Save as new version' }).click();
   await expect(page.getByText('Saved v2')).toBeVisible();
 
-  // Run v2 against v1 as the baseline.
+  // Run v2 against v1 as the baseline. The New run panel is now collapsed.
   await page.getByRole('link', { name: 'Runs' }).first().click();
-  await expect(page.getByRole('heading', { name: 'Start a run' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Run history' })).toBeVisible();
+  await page.getByText('New run', { exact: true }).click();
   await page.getByLabel('Version').selectOption({ label: 'v2 · Shorter' });
   await page.getByLabel('Baseline run').selectOption({ index: 1 });
   await page.getByRole('button', { name: 'Start run' }).click();
-  await expect(page.getByText('Gate failed')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Gate failed', { exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('1 case(s) regressed against the baseline')).toBeVisible();
 
-  // The failing check explains itself.
-  await page.locator('summary', { hasText: 'refund' }).click();
-  await expect(page.getByText('Output does not contain "A-42"')).toBeVisible();
+  // The failing check and the regression are visible without expanding the case.
+  const row = page.locator('summary', { hasText: 'refund' });
+  await expect(row.getByText('contains: Output does not contain "A-42"')).toBeVisible();
+  await expect(row.getByText('Regressed')).toBeVisible();
+  await page.getByRole('button', { name: 'Regressed (1)' }).click();
+  await expect(page.locator('details.case')).toHaveCount(1);
 
   // Comparison view.
   await page.getByRole('link', { name: 'Compare with baseline' }).click();
   await expect(page.getByRole('heading', { name: 'Compare runs' })).toBeVisible();
   await expect(page.getByText('1 regressed')).toBeVisible();
   await expect(page.getByRole('link', { name: new RegExp(v1Id.slice(0, 8)) })).toBeVisible();
+  await expect(page).toHaveTitle('Compare runs · E2E project · theRedArmy');
+  // The word diff marks what v2 dropped from the output.
+  await expect(page.locator('article.cmp-case del.diff')).toHaveText(/Order: A-42/);
+  await expect(page.getByText('contains: Output does not contain "A-42"')).toBeVisible();
+
+  // Run history filters query the API.
+  await page.getByRole('link', { name: 'Runs' }).first().click();
+  await expect(page.locator('tbody tr')).toHaveCount(2);
+  await page.getByLabel('Status').selectOption('CANCELLED');
+  await expect(page.getByText('No runs match these filters')).toBeVisible();
+  await page.getByLabel('Status').selectOption('COMPLETED');
+  await expect(page.locator('tbody tr')).toHaveCount(2);
 });
 
 test('model output is rendered as text, never as HTML', async ({ page }) => {
@@ -134,7 +153,9 @@ test('model output is rendered as text, never as HTML', async ({ page }) => {
   });
 
   await page.goto(`/#/p/${project.id}/runs/${run.id}`);
-  await expect(page.getByText('Gate passed')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Gate passed: every case passed', { exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
   await page.locator('summary', { hasText: 'xss' }).click();
   await expect(page.locator('pre').filter({ hasText: '<script>' }).first()).toBeVisible();
   expect(await page.evaluate(() => window.__pwned)).toBeUndefined();
