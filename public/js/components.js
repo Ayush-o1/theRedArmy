@@ -81,13 +81,35 @@ export function field(label, control, hint) {
   );
 }
 
+// The project shown in the shell, so page titles can include it.
+let titleContext = null;
+export function setTitleContext(name) {
+  titleContext = name;
+}
+
+// Sets the document title: "Page · Project · theRedArmy" (WCAG 2.4.2).
+export function setTitle(page) {
+  document.title = [page, titleContext, 'theRedArmy'].filter(Boolean).join(' · ');
+}
+
 export function pageHead(title, subtitle, ...actions) {
+  const heading = h('h1', null, title);
+  setTitle(heading.textContent.trim());
   return h(
     'div',
     { class: 'page-head' },
-    h('div', null, h('h1', null, title), subtitle ? h('p', null, subtitle) : null),
+    h('div', null, heading, subtitle ? h('p', null, subtitle) : null),
     actions.length ? h('div', { class: 'actions' }, actions) : null,
   );
+}
+
+// Polite announcement for assistive technology (e.g. "Run completed").
+export function announce(message) {
+  const el = document.getElementById('announcer');
+  if (!el) return;
+  el.textContent = '';
+  // A separate task, so repeated identical messages are announced again.
+  setTimeout(() => (el.textContent = message), 50);
 }
 
 export function toast(message, { error = false } = {}) {
