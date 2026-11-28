@@ -41,6 +41,7 @@ What each suite covers, and how to run one file or one test: [docs/testing.md](d
 - **Concurrency is enforced by the database**: unique constraints, row locks and conditional updates, not "check then write" in application code.
 - **Raw SQL only through tagged templates** (``prisma.$queryRaw`…` ``), never by concatenating strings.
 - **No `innerHTML` in `public/`.** Build elements with `h()` so text stays text.
+- **UI changes follow [docs/design-system.md](docs/design-system.md):** tokens from `public/css/tokens.css`, labelled controls, underlined links, a page title via `pageHead`. The browser tests run axe on every main page. If a screen changes visibly, regenerate the screenshots with `node scripts/capture-screenshots.js` (seeded app running) and rebuild the site with `sh scripts/build-site.sh`.
 - **Comments explain why**: the rule, race or security reason behind code that would otherwise look odd.
 - **Add a dependency only with a clear need.**
 - **A behaviour change needs a test that fails without it.** Concurrency and failure behaviour is tested against real PostgreSQL and Redis, not mocks.

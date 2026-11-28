@@ -7,20 +7,20 @@ Self-hosted regression testing for LLM prompts. Write test cases once, run every
 [![Release](https://img.shields.io/github/v/release/Ayush-o1/theRedArmy)](https://github.com/Ayush-o1/theRedArmy/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-|                      |                                                                                  |
-| -------------------- | -------------------------------------------------------------------------------- |
-| 🌐 **Website**       | [theredarmy.onrender.com](https://theredarmy.onrender.com)                       |
-| 🚀 **Live demo**     | [theredarmy-app.onrender.com](https://theredarmy-app.onrender.com)               |
-| 📘 **Documentation** | [docs/](docs/) · [deployment](docs/deployment.md) · [API reference](docs/api.md) |
-| 🔧 **Health check**  | [/api/health](https://theredarmy-app.onrender.com/api/health)                    |
-| ⭐ **Repository**    | [github.com/Ayush-o1/theRedArmy](https://github.com/Ayush-o1/theRedArmy)         |
-| 📦 **Releases**      | [Releases and changelog](https://github.com/Ayush-o1/theRedArmy/releases)        |
+|                        |                                                                                                                               |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 🌐 **Website**         | [theredarmy.onrender.com](https://theredarmy.onrender.com)                                                                    |
+| 🚀 **Live demo**       | [theredarmy-app.onrender.com](https://theredarmy-app.onrender.com) · [health](https://theredarmy-app.onrender.com/api/health) |
+| 📚 **Documentation**   | [Documentation index](docs/README.md) · [API reference](docs/api.md) · [Architecture](docs/architecture.md)                   |
+| 🧪 **Getting started** | [Run it locally](docs/setup.md) · [Try the example project](#the-example-project)                                             |
+| ⭐ **Source code**     | [github.com/Ayush-o1/theRedArmy](https://github.com/Ayush-o1/theRedArmy)                                                      |
+| 📦 **Releases**        | [Releases](https://github.com/Ayush-o1/theRedArmy/releases) · [Changelog](CHANGELOG.md)                                       |
 
 The demo runs on free tiers: after a quiet period, the first request can take up to a minute while it starts. Anyone can sign up, so use the built-in simulator rather than real provider API keys.
 
 ![A prompt change caught as a regression](docs/images/run-detail.png)
 
-**Contents:** [Why](#why-it-exists) · [Features](#what-it-does) · [How it works](#how-it-works) · [Stack](#tech-stack) · [Quick start](#quick-start) · [Demo](#demo-account) · [Tests](#tests) · [CI gate](#using-it-as-a-ci-gate) · [Deployment](#deployment) · [Structure](#project-structure) · [Docs](#documentation) · [Limitations](#known-limitations)
+**Contents:** [Why](#why-it-exists) · [Features](#what-it-does) · [How it works](#how-it-works) · [Stack](#tech-stack) · [Quick start](#quick-start) · [Example](#the-example-project) · [Tests](#tests) · [CI gate](#using-it-as-a-ci-gate) · [Deployment](#deployment) · [Structure](#project-structure) · [Docs](#documentation) · [Limitations](#known-limitations)
 
 ## Why it exists
 
@@ -40,7 +40,9 @@ Mature tools already exist (Promptfoo, Langfuse, Braintrust, LangSmith), and the
 - **Crash recovery.** Jobs are leased. If a worker dies, its jobs are reclaimed, and a late write from that worker is rejected.
 - **Shared rate limiting.** One Redis token bucket per provider, updated atomically by a Lua script, respected by every worker.
 - **Response cache.** Re-running unchanged cases at temperature 0 costs nothing. Exact-match only, scoped per project.
+- **Results that explain themselves.** Each failing case shows the check that failed; cases that regressed against the baseline are tagged and filterable. The comparison page shows a word-level diff of the two outputs next to the failed checks.
 - **Run comparison.** Case by case: regressed, fixed, still failing, added, removed.
+- **One-click example.** "Create the example project" builds a real project, through the public API, whose v2 prompt regresses 7 of 8 cases.
 - **CI gate.** An API-key endpoint with `Idempotency-Key` support. With a baseline, only regressions fail the gate.
 - **Providers.** A built-in simulated provider (free; injects latency and failures) and any OpenAI-compatible API (OpenAI, Groq, OpenRouter, Ollama, LM Studio).
 
@@ -113,20 +115,23 @@ Only `DATABASE_URL` and `ENCRYPTION_KEY` are required; `.env.example` already ma
 - Every environment variable: [docs/configuration.md](docs/configuration.md)
 - Everything in containers: `ENCRYPTION_KEY=$(openssl rand -base64 32) docker compose --profile full up --build`
 
-## Demo account
+## The example project
 
-`npm run db:seed` creates a demo account **for local development only**. The password is public in this repository; never seed a deployment that other people can reach.
+**Monsoon Market — Customer Support** is a fictional online store whose support team tests the prompt that drafts replies to customer tickets. Its suite has eight tickets from customers across India.
+
+- **v1** of the prompt quotes the customer's order number. All 8 cases pass.
+- **v2** was shortened to save tokens and dropped the order number. **7 cases regress.** The eighth, a delivery-area question with no order, still passes.
+
+Two ways to get it:
+
+- **In any running instance, including the live demo:** sign up and choose **Create the example project** on the Projects page. It is created through the public API as your own data, and both runs start immediately.
+- **Locally:** `npm run db:seed` creates it together with a demo account, **for local development only**. The password is public in this repository; never seed a deployment that other people can reach.
 
 | Email                         | Password          |
 | ----------------------------- | ----------------- |
 | `aarav.mehta@theredarmy.test` | `theRedArmy-demo` |
 
-The account owns **Monsoon Market — Customer Support**, a fictional online store whose support team tests the prompt that drafts replies to customer tickets. Its suite has eight tickets from customers across India.
-
-- **v1** of the prompt quotes the customer's order number. All 8 cases pass.
-- **v2** was shortened to save tokens and dropped the order number. **7 cases regress.** The eighth, a delivery-area question with no order, still passes.
-
-Start the worker, open the newer run, and choose **Compare with baseline**. The simulated provider fails about 15% of calls on purpose, so some cases show retries.
+With the worker running, open the newer run: the regressed cases are tagged, and **Compare with baseline** shows what each output lost. The simulated provider fails about 15% of calls on purpose, so some cases show retries.
 
 ## Tests
 
@@ -176,7 +181,8 @@ src/
   lib/                    crypto, errors, validation helpers
 public/                   web UI (static files, no build step)
 prisma/                   schema and migrations
-scripts/                 seed.js (demo data), smoke-test.js (deployment check)
+scripts/                  seed.js (demo data), smoke-test.js (deployment check),
+                          capture-screenshots.js, build-site.sh (website build)
 site/                     public website (static HTML and CSS)
 deploy/certs/             public CA certificates for database TLS
 test/                     unit and integration tests
@@ -186,20 +192,18 @@ docs/                     documentation and screenshots
 
 ## Documentation
 
-| Guide                                           | Contents                                                           |
-| ----------------------------------------------- | ------------------------------------------------------------------ |
-| [setup.md](docs/setup.md)                       | Local setup, test setup, Docker, troubleshooting                   |
-| [configuration.md](docs/configuration.md)       | Every environment variable                                         |
-| [architecture.md](docs/architecture.md)         | Components, request flows, the job queue, error handling, security |
-| [database.md](docs/database.md)                 | Schema, constraints, indexes and why                               |
-| [api.md](docs/api.md)                           | Every endpoint, including the CI API                               |
-| [decisions.md](docs/decisions.md)               | Design decisions, alternatives and trade-offs                      |
-| [testing.md](docs/testing.md)                   | Test strategy, commands and coverage                               |
-| [ci-cd.md](docs/ci-cd.md)                       | The CI workflow, and using theRedArmy as a gate                    |
-| [deployment.md](docs/deployment.md)             | How the public demo is hosted, and running your own instance       |
-| [research.md](docs/research.md)                 | How the problem was chosen, with sources                           |
-| [learning-guide.md](docs/learning-guide.md)     | The project explained from first principles                        |
-| [repository-audit.md](docs/repository-audit.md) | Repository quality audit and its decisions                         |
+Start at the **[documentation index](docs/README.md)**, which groups every document by task. The most used ones:
+
+| Guide                                       | Contents                                                           |
+| ------------------------------------------- | ------------------------------------------------------------------ |
+| [setup.md](docs/setup.md)                   | Local setup, test setup, Docker, troubleshooting                   |
+| [configuration.md](docs/configuration.md)   | Every environment variable                                         |
+| [architecture.md](docs/architecture.md)     | Components, request flows, the job queue, error handling, security |
+| [api.md](docs/api.md)                       | Every endpoint, including the CI API                               |
+| [deployment.md](docs/deployment.md)         | How the public demo is hosted, and running your own instance       |
+| [operations.md](docs/operations.md)         | Deploys, rollbacks, logs, incidents and secret rotation            |
+| [design-system.md](docs/design-system.md)   | UI tokens, components and accessibility rules                      |
+| [learning-guide.md](docs/learning-guide.md) | The project explained from first principles                        |
 
 ## Known limitations
 

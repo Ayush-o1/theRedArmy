@@ -55,7 +55,7 @@ npm run db:deploy   # applies the migrations in prisma/migrations
 npm run db:seed     # demo account, project, and two queued runs
 ```
 
-The seed creates `aarav.mehta@theredarmy.test` / `theRedArmy-demo`, **for local use only**. It is safe to re-run: it replaces the demo account. Details: [README → Demo account](../README.md#demo-account).
+The seed creates `aarav.mehta@theredarmy.test` / `theRedArmy-demo`, **for local use only**. It is safe to re-run: it replaces the demo account. Details: [README → The example project](../README.md#the-example-project).
 
 `npm run db:migrate` is only for changing the schema: it creates a new migration from edits to `prisma/schema.prisma`.
 

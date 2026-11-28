@@ -66,6 +66,7 @@ In CI (GitHub Actions), Postgres and Redis run as service containers, and lint, 
 - SSRF: private, loopback, link-local, IPv4-mapped IPv6; bad schemes; credentials in URLs
 - Password hashing round-trip; encryption round-trip, random IV, tamper detection
 - Run comparison categories and the gate rules (baseline vs no baseline, errors always fail)
+- Word-level diff used by the comparison page: exact reconstruction of both sides, punctuation tokens, whitespace-only changes ignored, size cap
 - Configuration: the lease/timeout rule at its exact 5-second boundary (accepted) and one millisecond past it (rejected), `TRUST_PROXY` applied to Express, `DATABASE_POOL_MAX` validation and pool settings
 
 ### Integration (`test/integration/`)
@@ -77,6 +78,7 @@ In CI (GitHub Actions), Postgres and Redis run as service containers, and lint, 
 - Wrong password and unknown email produce identical responses
 - Login rate limit → 429 with `Retry-After`
 - Missing CSRF token → 403; logout invalidates the session server-side
+- `GET /api/auth/session` answers 200 with or without a session and never sets a cookie
 - Another user's project and resources → 404; a run cannot reference another tenant's suite (and nothing is created)
 - Malformed ids → 404, not 500
 
@@ -113,8 +115,17 @@ In CI (GitHub Actions), Postgres and Redis run as service containers, and lint, 
 
 ### End-to-end (`e2e/`)
 
-1. Sign up → project → simulated provider → prompt → suite with a check → run v1 (gate passes) → save v2 that drops required text → run v2 against v1 → gate fails with "1 case(s) regressed" → case shows the failing check → comparison view shows the regression.
+[`regression-journey.spec.js`](../e2e/regression-journey.spec.js):
+
+1. Sign up → project → simulated provider → prompt → suite with a check → run v1 (gate passes) → save v2 that drops required text → run v2 against v1 → gate fails with "1 case(s) regressed". The case shows its failing check and a Regressed tag without expanding; the Regressed filter shows it alone; the comparison shows the removed text in the word diff and has its own page title; run-history filters query the API.
 2. A test case whose output contains `<img onerror>` and `<script>` is displayed as text, and the script never executes.
+
+[`experience.spec.js`](../e2e/experience.spec.js):
+
+3. **Create the example project** → both runs execute on the worker → the v2 run shows 7 regressions → the comparison shows 7 changed cases (8 with unchanged shown). **axe** (WCAG 2.0–2.2 A/AA rules) finds no violations on login, projects, runs, run detail, comparison, prompts, test suites, providers and settings, and the browser console stays free of errors.
+4. Keyboard: the first Tab reaches the skip link, which moves focus to the main content without changing the route; after navigation, focus is on the new page's heading; page titles name the page and project.
+
+CI runs these in Chromium. `PW_ALL_BROWSERS=1 npm run test:e2e` adds Firefox and WebKit (run `npx playwright install firefox webkit` first).
 
 ### Deployment smoke test (`scripts/smoke-test.js`)
 
@@ -123,6 +134,7 @@ Not part of `npm test`: it runs against a live deployment through its public API
 ## Known gaps
 
 - No load or performance testing. No throughput numbers are claimed.
-- The UI has two end-to-end journeys. Provider editing, API-key creation and bulk import through the UI were checked manually but have no automated browser test.
+- Provider editing, API-key creation and bulk case import through the UI have no automated browser test (their APIs are covered by integration tests).
+- Accessibility is checked with axe and keyboard tests. No screen reader was used, so screen-reader behaviour is not claimed.
 - No test against a real paid LLM API; the HTTP adapter is tested against a local mock that follows the OpenAI response format.
 - Redis-down behaviour (fail open for login, fail closed for provider calls) is implemented but not covered by an automated test.
