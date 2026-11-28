@@ -13,7 +13,9 @@ export function requestContext(req, res, next) {
   res.on('finish', () => {
     const durationMs = Math.round(Number(process.hrtime.bigint() - start) / 1e6);
     req.log.info(
-      { method: req.method, path: req.originalUrl, status: res.statusCode, durationMs },
+      // ip is the address rate limits use (see TRUST_PROXY), logged so abuse can
+      // be traced and the proxy setting checked.
+      { method: req.method, path: req.originalUrl, status: res.statusCode, durationMs, ip: req.ip },
       'request',
     );
   });

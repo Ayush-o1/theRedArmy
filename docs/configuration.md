@@ -45,12 +45,14 @@ Templates: [`.env.example`](../.env.example) for development and [`.env.test.exa
 | `WORKER_CONCURRENCY`          | integer 1–64                                                   | `4`                        | Jobs one worker process runs at the same time. Run more worker processes for more throughput; the shared rate limit still applies.                                                                                                                                        |
 | `JOB_LEASE_SECONDS`           | integer ≥ 5                                                    | `60`                       | How long a worker may hold a job before the reaper may give it to another worker.                                                                                                                                                                                         |
 | `PROVIDER_TIMEOUT_MS`         | integer ≥ 1000                                                 | `30000`                    | Timeout for each provider request.                                                                                                                                                                                                                                        |
+| `TRUST_PROXY`                 | integer 0–10                                                   | `0`                        | Number of reverse proxies in front of the API whose `X-Forwarded-For` entries are trusted. Sets Express `trust proxy`. See [Behind a reverse proxy](#behind-a-reverse-proxy).                                                                                             |
+| `DATABASE_POOL_MAX`           | integer 1–100                                                  | node-postgres default (10) | Maximum database connections per process. Lower it when a connection pooler caps clients (for example Supabase's session pooler). The API and each worker have their own pool.                                                                                            |
 
 ### Rule between the last two
 
-`PROVIDER_TIMEOUT_MS + 5000` must be **less than** `JOB_LEASE_SECONDS × 1000`, so a provider call always ends more than 5 seconds before its lease expires. Otherwise a slow but healthy call could have its job reclaimed and run a second time. With the defaults, 30 000 + 5 000 < 60 000.
+`PROVIDER_TIMEOUT_MS + 5000` must be **less than or equal to** `JOB_LEASE_SECONDS × 1000`, so a provider call always ends at least 5 seconds before its lease expires. The margin covers the work around the call (cache lookup, rate-limit wait, saving the result). Otherwise a slow but healthy call could have its job reclaimed and run a second time. With the defaults, 30 000 + 5 000 ≤ 60 000.
 
-For example, `JOB_LEASE_SECONDS=60` with `PROVIDER_TIMEOUT_MS=55000` is rejected (exactly 5 s apart), and `PROVIDER_TIMEOUT_MS=54000` is accepted.
+For example, `JOB_LEASE_SECONDS=60` with `PROVIDER_TIMEOUT_MS=55000` is accepted (exactly 5 s apart), and `PROVIDER_TIMEOUT_MS=55001` is rejected. Both boundaries are covered by [`test/unit/config.test.js`](../test/unit/config.test.js).
 
 ## Not configured by environment
 
@@ -70,4 +72,18 @@ Per-provider settings (requests per minute, prices, simulator behaviour) are sto
 
 ## Behind a reverse proxy
 
-Express is not configured with `trust proxy`, so behind a proxy every request appears to come from the proxy's address and all users share one rate-limit counter. Setting `app.set('trust proxy', …)` in `src/app.js` to match your proxy is required before such a deployment. There is no environment variable for it yet.
+Rate limits for login and signup are keyed on the client IP (`req.ip`). By default (`TRUST_PROXY=0`) Express uses the address of the TCP connection, which is right when clients connect directly.
+
+Behind a reverse proxy or load balancer, that address is the proxy's, so every user would share one rate-limit counter. Set `TRUST_PROXY` to the **number of proxies in front of the app**. Express then takes the client IP from `X-Forwarded-For`, counting that many entries from the right, which are the ones your own proxies appended.
+
+Do not set it higher than the real number of proxies: entries further left are written by the client and can be forged to dodge the limits. Each request log line includes the resolved `ip`, so you can check the setting after deploying: it should show your own public IP, not a proxy address. The hosted demo's value, and how it was verified, are in [deployment.md](deployment.md).
+
+## Database TLS
+
+TLS settings go in `DATABASE_URL`, which both node-postgres (at runtime) and the Prisma CLI (migrations) read. For a managed database whose certificate is signed by a private CA, verify the server against that CA rather than disabling verification:
+
+```text
+postgresql://USER:PASSWORD@HOST:5432/postgres?sslmode=verify-full&sslrootcert=/app/certs/supabase-prod-ca-2021.crt
+```
+
+The Docker image contains the public certificates in [`deploy/certs/`](../deploy/certs/) under `/app/certs/`. They are CA certificates, not secrets.
