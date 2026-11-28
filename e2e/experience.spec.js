@@ -75,7 +75,7 @@ test('the example project shows a real regression, and every page passes axe', a
   expect(consoleErrors).toEqual([]);
 });
 
-test('keyboard: skip link, focus after navigation, visible filters', async ({ page }) => {
+test('keyboard: skip link, focus after navigation, visible filters', async ({ page, browserName }) => {
   await signUp(page, 'Farhan Qureshi');
   await page.getByLabel('Project name').fill('Keyboard project');
   await page.getByRole('button', { name: 'Create project' }).click();
@@ -85,7 +85,8 @@ test('keyboard: skip link, focus after navigation, visible filters', async ({ pa
   // focus to the main content without changing the route.
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Get started' })).toBeVisible();
-  await page.keyboard.press('Tab');
+  // Safari (WebKit) moves Tab between form controls only; Option+Tab reaches links.
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('#main')).toBeFocused();

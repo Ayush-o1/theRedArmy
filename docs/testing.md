@@ -125,7 +125,7 @@ In CI (GitHub Actions), Postgres and Redis run as service containers, and lint, 
 3. **Create the example project** → both runs execute on the worker → the v2 run shows 7 regressions → the comparison shows 7 changed cases (8 with unchanged shown). **axe** (WCAG 2.0–2.2 A/AA rules) finds no violations on login, projects, runs, run detail, comparison, prompts, test suites, providers and settings, and the browser console stays free of errors.
 4. Keyboard: the first Tab reaches the skip link, which moves focus to the main content without changing the route; after navigation, focus is on the new page's heading; page titles name the page and project.
 
-CI runs these in Chromium. `PW_ALL_BROWSERS=1 npm run test:e2e` adds Firefox and WebKit (run `npx playwright install firefox webkit` first).
+In CI, the required `test` job runs these in Chromium and the `browsers` job runs them in Firefox and WebKit. Locally, `PW_ALL_BROWSERS=1 npm run test:e2e` adds Firefox and WebKit (run `npx playwright install firefox webkit` first). On WebKit the keyboard test uses Option+Tab, because Safari's Tab key skips links by default.
 
 ### Deployment smoke test (`scripts/smoke-test.js`)
 
