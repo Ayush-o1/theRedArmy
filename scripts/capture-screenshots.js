@@ -7,6 +7,7 @@
 //
 // Uses Playwright's Chromium (a dev dependency): npx playwright install chromium
 import { chromium } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const base = (process.argv[2] ?? 'http://localhost:3000').replace(/\/$/, '');
@@ -50,3 +51,20 @@ await page.screenshot({ path: out('compare.png') });
 
 await browser.close();
 console.log('Wrote docs/images/runs.png, run-detail.png and compare.png');
+
+// AVIF copies for the website (about a third of the PNG size). macOS's sips
+// can encode AVIF; elsewhere the website falls back to the PNGs.
+if (process.platform === 'darwin') {
+  for (const name of ['runs', 'run-detail', 'compare']) {
+    execFileSync(
+      'sips',
+      ['-s', 'format', 'avif', '-s', 'formatOptions', '80', out(`${name}.png`), '--out', out(`${name}.avif`)],
+      {
+        stdio: 'ignore',
+      },
+    );
+  }
+  console.log('Wrote AVIF copies with sips');
+} else {
+  console.log('Skipped AVIF copies (needs macOS sips); the website will use the PNGs');
+}

@@ -29,7 +29,6 @@
     />
     <meta name="twitter:card" content="summary_large_image" />
 
-    <link rel="preload" as="image" href="images/compare.png" fetchpriority="high" />
     <link rel="stylesheet" href="tokens.css" />
     <link rel="stylesheet" href="styles.css" />
   </head>
@@ -86,13 +85,16 @@
             </p>
           </div>
           <figure class="frame hero-shot">
-            <img
-              src="images/compare.png"
-              width="1280"
-              height="1000"
-              fetchpriority="high"
-              alt="Comparison page. For each regressed case, the baseline output shows the removed text struck through (the city and the order number), and this run shows the failed check: Output does not contain the order number."
-            />
+            <picture>
+              <source type="image/avif" srcset="images/compare.avif" />
+              <img
+                src="images/compare.png"
+                width="1280"
+                height="1000"
+                decoding="async"
+                alt="Comparison page. For each regressed case, the baseline output shows the removed text struck through (the city and the order number), and this run shows the failed check: Output does not contain the order number."
+              />
+            </picture>
           </figure>
         </div>
       </section>
@@ -147,13 +149,16 @@
                 </p>
               </div>
               <figure class="frame">
-                <img
-                  src="images/run-detail.png"
-                  width="1280"
-                  height="1389"
-                  loading="lazy"
-                  alt="Run page: gate failed with 7 regressions. Each failing case shows 'contains: Output does not contain' and its order number, a Regressed tag, attempts and latency. One case is expanded to show its checks, prompt and output."
-                />
+                <picture>
+                  <source type="image/avif" srcset="images/run-detail.avif" />
+                  <img
+                    src="images/run-detail.png"
+                    width="1280"
+                    height="1389"
+                    loading="lazy"
+                    alt="Run page: gate failed with 7 regressions. Each failing case shows 'contains: Output does not contain' and its order number, a Regressed tag, attempts and latency. One case is expanded to show its checks, prompt and output."
+                  />
+                </picture>
               </figure>
             </article>
 
@@ -168,13 +173,16 @@
                 </p>
               </div>
               <figure class="frame">
-                <img
-                  src="images/compare.png"
-                  width="1280"
-                  height="1000"
-                  loading="lazy"
-                  alt="Comparison page with 7 regressed cases. The baseline outputs show the city and the order number struck through; the new outputs fail the order-number check."
-                />
+                <picture>
+                  <source type="image/avif" srcset="images/compare.avif" />
+                  <img
+                    src="images/compare.png"
+                    width="1280"
+                    height="1000"
+                    loading="lazy"
+                    alt="Comparison page with 7 regressed cases. The baseline outputs show the city and the order number struck through; the new outputs fail the order-number check."
+                  />
+                </picture>
               </figure>
             </article>
 
@@ -188,13 +196,16 @@
                 </p>
               </div>
               <figure class="frame">
-                <img
-                  src="images/runs.png"
-                  width="1280"
-                  height="470"
-                  loading="lazy"
-                  alt="Runs page with a collapsed New run panel, filters for status, prompt and suite, and a table of runs: v2 with 7 not passing, v1 with all passed."
-                />
+                <picture>
+                  <source type="image/avif" srcset="images/runs.avif" />
+                  <img
+                    src="images/runs.png"
+                    width="1280"
+                    height="470"
+                    loading="lazy"
+                    alt="Runs page with a collapsed New run panel, filters for status, prompt and suite, and a table of runs: v2 with 7 not passing, v1 with all passed."
+                  />
+                </picture>
               </figure>
             </article>
           </div>

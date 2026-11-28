@@ -8,5 +8,7 @@ set -eu
 cd "$(dirname "$0")/.."
 mkdir -p site/images
 cp docs/images/*.png site/images/
+# AVIF copies, if scripts/capture-screenshots.js produced them (macOS only).
+for f in docs/images/*.avif; do [ -e "$f" ] && cp "$f" site/images/; done
 cp public/css/tokens.css site/tokens.css
 echo "site/ ready: images and tokens.css copied"
