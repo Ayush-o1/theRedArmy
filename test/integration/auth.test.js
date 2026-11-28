@@ -89,6 +89,22 @@ describe('authentication', () => {
     await client.post('/api/auth/logout').expect(204);
     await client.get('/api/auth/me').expect(401);
   });
+
+  test('the session probe answers 200 with or without a session, and never sets a cookie', async () => {
+    const anonymous = await request(app).get('/api/auth/session').expect(200);
+    assert.deepEqual(anonymous.body, { user: null, csrfToken: null });
+    assert.equal(anonymous.headers['set-cookie'], undefined);
+    assert.equal(anonymous.headers['cache-control'], 'no-store');
+
+    const client = await signedInClient();
+    const signedIn = await client.get('/api/auth/session').expect(200);
+    assert.equal(signedIn.body.user.email, client.user.email);
+    assert.match(signedIn.body.csrfToken, /^\S{20,}$/);
+
+    await client.post('/api/auth/logout').expect(204);
+    const afterLogout = await client.get('/api/auth/session').expect(200);
+    assert.equal(afterLogout.body.user, null);
+  });
 });
 
 describe('authorization between tenants', () => {

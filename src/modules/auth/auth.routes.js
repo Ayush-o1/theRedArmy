@@ -72,3 +72,12 @@ authRouter.post('/logout', requireUser, requireCsrf, async (req, res) => {
 authRouter.get('/me', requireUser, (req, res) => {
   res.json({ user: req.user, csrfToken: req.session.csrfToken });
 });
+
+// The browser's startup probe. Being logged out is the normal state for a new
+// visitor, not an error, so this answers 200 either way (unlike /me, which is
+// 401 without a session). Never sets or refreshes a cookie.
+authRouter.get('/session', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!req.user) return res.json({ user: null, csrfToken: null });
+  res.json({ user: req.user, csrfToken: req.session.csrfToken });
+});
