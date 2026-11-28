@@ -1,7 +1,7 @@
 import { get, post } from '../api.js';
 import { formValues, h, mount } from '../dom.js';
 import { appShell } from '../layout.js';
-import { asyncForm, errorAlert, field, loading, pageHead, statusBadge } from '../components.js';
+import { announce, asyncForm, errorAlert, field, loading, pageHead, statusBadge } from '../components.js';
 import { EXAMPLE_PROJECT, EXAMPLE_PROMPT, EXAMPLE_PROVIDER, EXAMPLE_SUITE } from '../example-project.js';
 import { timeAgo } from '../format.js';
 import { navigate } from '../router.js';
@@ -117,15 +117,19 @@ async function createExampleProject(progress) {
 }
 
 function exampleSection() {
-  const status = h('p', { class: 'muted small', 'aria-live': 'polite' });
+  // Visible step-by-step progress. Assistive technology gets one message at
+  // the start and one at the end through the page's announcer, rather than
+  // every intermediate step.
+  const status = h('p', { class: 'muted small' });
   const errorSlot = h('div');
   const button = h('button', { type: 'button', class: 'primary' }, 'Create the example project');
   button.addEventListener('click', async () => {
     button.disabled = true;
     errorSlot.replaceChildren();
+    announce('Creating the example project. This takes a few seconds.');
     try {
       const project = await createExampleProject((text) => (status.textContent = text));
-      status.textContent = 'Done. Opening the project…';
+      announce('Example project created. Its two runs have started.');
       navigate(`/p/${project.id}/runs`);
     } catch (err) {
       status.textContent = '';
