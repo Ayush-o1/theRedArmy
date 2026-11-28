@@ -29,7 +29,7 @@ The demo is provided as-is, can be reset at any time, and has no availability gu
 
 ## Supported versions
 
-There are no releases yet. Fixes go to the `main` branch only.
+Only the latest release (currently 1.0.x) and the `main` branch receive security fixes. The public demo always runs `main`.
 
 ## How the application protects itself
 
@@ -53,7 +53,7 @@ The full table, with the code location of each control, is in [docs/architecture
 ## Known limitations
 
 - **DNS rebinding.** The SSRF check resolves the provider's hostname, and `fetch` resolves it again, so a hostile DNS server could answer differently the second time. Closing this needs the connection pinned to the checked address.
-- **`TRUST_PROXY` must match the deployment.** It defaults to 0 (no proxy). Behind a reverse proxy it must be set to the number of proxies, or every client appears to come from the proxy and shares one rate-limit counter; set too high, clients can spoof their IP with `X-Forwarded-For`.
+- **`TRUST_PROXY` must match the deployment.** It defaults to 0 (no proxy). Behind a reverse proxy it must be set to the number of proxies, or every client appears to come from the proxy and shares one rate-limit counter; set too high, clients can spoof their IP with `X-Forwarded-For`. The public demo uses `3`, verified as described in [docs/deployment.md](docs/deployment.md#client-ips-behind-renders-proxy).
 - **No password reset, email verification, multi-factor authentication or account lockout.** Login is protected only by its rate limit.
 - **The seeded demo password is public.** `npm run db:seed` is for local development; never run it against a reachable deployment.
 - **`ENCRYPTION_KEY` has no rotation procedure.** Changing it makes stored provider keys unreadable.

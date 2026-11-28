@@ -64,7 +64,7 @@ Set in the Render service's environment (values are never committed):
 | `DATABASE_POOL_MAX`           | `5` (the API and the worker each have a pool; the session pooler caps clients)                                                         |
 | `REDIS_URL`                   | Internal URL of the Key Value instance                                                                                                 |
 | `ENCRYPTION_KEY`              | 32 random bytes, generated for this deployment only                                                                                    |
-| `TRUST_PROXY`                 | `1`, see [Client IPs](#client-ips-behind-renders-proxy)                                                                                |
+| `TRUST_PROXY`                 | `3`, measured; see [Client IPs](#client-ips-behind-renders-proxy)                                                                      |
 | `ALLOW_PRIVATE_PROVIDER_URLS` | `false` (SSRF protection stays on)                                                                                                     |
 | `LOG_LEVEL`                   | `info`                                                                                                                                 |
 
@@ -105,9 +105,17 @@ The project's direct database host has only an IPv6 address (no `A` record), so 
 
 ### Client IPs behind Render's proxy
 
-Render's proxy appends the client address to `X-Forwarded-For` and does not remove values the client sent. With `TRUST_PROXY=1`, Express takes the right-most entry, which is the one Render added, so a client cannot choose its own rate-limit key by sending a fake header.
+Requests reach the container through three proxies: Cloudflare's edge, then two Render proxies. Each appends to `X-Forwarded-For`, and none removes what the client sent. So `TRUST_PROXY` must be exactly `3`: Express then skips the three proxy entries and uses the address Cloudflare recorded for the client. Anything the client put further left, including a forged header, is ignored.
 
-This was verified on the deployed service by comparing the `ip` field in the request logs with the public IP of the machine making the requests, and by sending requests with a forged `X-Forwarded-For` header (the forged value was ignored).
+The value was measured on the deployed service, not assumed (2026-11-28). The same machine sent one normal request and one with a forged `X-Forwarded-For: 203.0.113.77`, and the `ip` field in the request logs was compared with that machine's public IP:
+
+| `TRUST_PROXY` | Logged `ip` (normal and forged request)  | Meaning                                                     |
+| ------------- | ---------------------------------------- | ----------------------------------------------------------- |
+| `1`           | `10.24.x.x` (Render-internal)            | Every client would share a few proxy addresses' rate limits |
+| `2`           | `104.22.x.x` (a Cloudflare edge address) | Clients behind the same edge node would share a counter     |
+| `3`           | the client's real public IP, both times  | Correct; the forged value was ignored                       |
+
+If Render changes its routing, the hop count can change. Repeat this check (it needs only the request logs) after platform changes, and if the logged `ip` stops matching the client.
 
 ## Production smoke test
 
@@ -119,7 +127,26 @@ node scripts/smoke-test.js https://theredarmy-app.onrender.com
 
 It checks the health endpoint, security headers (CSP, HSTS, `nosniff`), that no CORS access is granted, 404 and 401 handling and CSRF rejection. Then it drives a real regression scenario through the worker: v1 of a prompt passes 3/3, v2 drops a variable, and the v2 run must show 3 regressions and a failed gate. It also checks that a CI API request repeated with the same `Idempotency-Key` returns the same run. It uses only the simulator and deletes the project it creates.
 
-The [Production smoke test](../.github/workflows/production-smoke.yml) workflow runs it every day and can be started by hand from the Actions tab. It signs in with a dedicated account whose credentials are stored as the repository secrets `SMOKE_EMAIL` and `SMOKE_PASSWORD`.
+The [Production smoke test](../.github/workflows/production-smoke.yml) workflow runs it every day and can be started by hand from the Actions tab. If the repository secrets `SMOKE_EMAIL` and `SMOKE_PASSWORD` are set, it signs in with that one dedicated account (creating it on the first run). Without them, each run signs up a new throwaway account; its project is deleted afterwards, but the account remains, because there is no account-deletion endpoint.
+
+## Verification record
+
+What was checked on the live deployment on 2026-11-28, after the first deploy of `main`:
+
+| Check                                    | Result                                                                                                      |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Migrations                               | Applied by `src/all.js` on first start (`20261107040058_init`)                                              |
+| Health                                   | `GET /api/health` → `200`, database `ok`, redis `ok`                                                        |
+| `scripts/smoke-test.js` against the demo | 27/27 checks passed, including HSTS, real runs through the worker with retries, the gate and the CI API     |
+| Restart                                  | Created an account and project, restarted the service, logged in again: the project was still there         |
+| Client IP behind the proxies             | `TRUST_PROXY=3`, measured as above                                                                          |
+| Supabase REST API                        | `GET /rest/v1/<table>` with the public key → permission denied (`42501`) for every application table tested |
+| Supabase security advisor                | No findings                                                                                                 |
+| Row-level security                       | Enabled on 13 of 13 tables                                                                                  |
+| Application logs                         | No errors. The only warnings were the smoke test's deliberate simulated `503`s being retried                |
+| Website                                  | All pages and assets `200` over HTTPS; no console errors at 1440, 820 and 375 px                            |
+
+The website is served with `Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`, `X-Frame-Options: DENY`, `Referrer-Policy` and `Permissions-Policy`, set as Render static-site headers, plus Render's own HSTS and `nosniff`.
 
 ## Deploying changes
 

@@ -10,7 +10,8 @@
 // makes no paid model calls. Exits non-zero on the first failed check.
 //
 // Optional: SMOKE_EMAIL and SMOKE_PASSWORD reuse one account (log in, or sign
-// up if it does not exist yet) instead of creating a new one per run.
+// up if it does not exist yet) instead of creating a new one per run. Empty
+// values count as unset. GETs are retried on network errors (not on HTTP errors).
 
 const base = (process.argv[2] ?? process.env.SMOKE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
 const TIMEOUT_MS = 120_000;
@@ -28,10 +29,22 @@ function check(cond, label, detail = '') {
   console.log(`ok    ${label}`);
 }
 
+async function send(method, path, init) {
+  // A dropped connection on the client's side is not an application failure.
+  // Retry only GETs: repeating a POST could create a second resource.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fetch(base + path, { method, redirect: 'manual', ...init });
+    } catch (err) {
+      if (method !== 'GET' || attempt === 3) throw err;
+      console.log(`      (network error on GET ${path}: ${err.cause?.code ?? err.message}; retrying)`);
+      await new Promise((r) => setTimeout(r, 1000 * attempt));
+    }
+  }
+}
+
 async function call(method, path, { body, headers = {}, auth = true } = {}) {
-  const res = await fetch(base + path, {
-    method,
-    redirect: 'manual',
+  const res = await send(method, path, {
     headers: {
       ...(body ? { 'content-type': 'application/json' } : {}),
       ...(auth && cookie ? { cookie } : {}),
@@ -89,8 +102,8 @@ check(anon.status === 401, 'projects without a session: 401');
 
 // --- Account -----------------------------------------------------------------
 const email =
-  process.env.SMOKE_EMAIL ?? `smoke-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
-const password = process.env.SMOKE_PASSWORD ?? `smoke-${crypto.randomUUID()}`;
+  process.env.SMOKE_EMAIL || `smoke-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
+const password = process.env.SMOKE_PASSWORD || `smoke-${crypto.randomUUID()}`;
 let auth = await call('POST', '/api/auth/login', { body: { email, password } });
 if (auth.status === 401)
   auth = await call('POST', '/api/auth/signup', { body: { email, name: 'Smoke Test', password } });
