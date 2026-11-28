@@ -7,7 +7,12 @@ This page covers two different things that both involve "CI":
 
 ## 1. The repository's pipeline
 
-One workflow: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
+Two workflows:
+
+- [`.github/workflows/ci.yml`](../.github/workflows/ci.yml): the checks below, on every pull request and push to `main`.
+- [`.github/workflows/production-smoke.yml`](../.github/workflows/production-smoke.yml): a daily check of the live demo; see [deployment.md](deployment.md#production-smoke-test).
+
+`ci.yml` has two jobs: `test` (the required check) and `browsers`.
 
 **Triggers:** every push to `main`, and every pull request (any branch). Pushes to other branches without a pull request do not run it.
 
@@ -33,6 +38,8 @@ Both have health checks, so the job waits until they accept connections. The `EN
 
 The job has a 20-minute timeout and only `contents: read` permission.
 
+**The `browsers` job** runs the same Playwright tests in Firefox and WebKit (Safari's engine), with the same services. It is separate from `test` so a browser-specific problem shows up without blocking the gate. WebKit is how the `upgrade-insecure-requests` problem (Safari refused to load the app over plain HTTP) was found.
+
 ### Investigating a failure
 
 1. Open the failed run under the repository's **Actions** tab and expand the red step.
@@ -43,11 +50,11 @@ The job has a 20-minute timeout and only `contents: read` permission.
 
 ### Does CI block merges?
 
-**Not currently.** `main` has no branch-protection rule, so a pull request can be merged with a failing check. To make it a hard gate, add a ruleset in **Settings → Rules** (or **Branches**) that requires the `test` status check to pass before merging.
+**Yes.** Branch protection on `main` requires the `test` check to pass, applies to administrators too, and blocks force-pushes and branch deletion. Changes reach `main` only through pull requests. The `browsers` job is reported on every pull request but is not required.
 
 ### Not automated
 
-There is no deployment step (there is no hosted environment), no release automation and no coverage measurement.
+Deployment is not a CI step: Render deploys `main` itself after each merge (see [deployment.md](deployment.md)). There is no release automation and no coverage measurement.
 
 ## 2. Using theRedArmy as a regression gate
 

@@ -32,7 +32,7 @@ Every response has an `X-Request-Id` header.
 
 **Authentication**
 
-- _Browser API_ (`/api/auth`, `/api/projects`): session cookie `pg_session`. Every `POST`/`PATCH`/`DELETE` must send `X-CSRF-Token`, whose value comes from signup, login or `GET /api/auth/me`.
+- _Browser API_ (`/api/auth`, `/api/projects`): session cookie `pg_session`. Every `POST`/`PATCH`/`DELETE` must send `X-CSRF-Token`, whose value comes from signup, login, `GET /api/auth/me` or `GET /api/auth/session`.
 - _CI API_ (`/api/v1`): `Authorization: Bearer pgk_…`. Keys are project-scoped. No cookies and no CSRF token.
 
 ## Health
@@ -41,12 +41,13 @@ Every response has an `X-Request-Id` header.
 
 ## Auth: `/api/auth`
 
-| Method | Path      | Body                                            | Response                                                                   |
-| ------ | --------- | ----------------------------------------------- | -------------------------------------------------------------------------- |
-| POST   | `/signup` | `{email, name, password}` (password ≥ 10 chars) | `201 {user, csrfToken}` + cookie                                           |
-| POST   | `/login`  | `{email, password}`                             | `200 {user, csrfToken}` + cookie. Rate limit: 10 per 15 min per IP + email |
-| POST   | `/logout` | —                                               | `204`                                                                      |
-| GET    | `/me`     | —                                               | `200 {user, csrfToken}` or `401`                                           |
+| Method | Path       | Body                                            | Response                                                                                                                                 |
+| ------ | ---------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/signup`  | `{email, name, password}` (password ≥ 10 chars) | `201 {user, csrfToken}` + cookie                                                                                                         |
+| POST   | `/login`   | `{email, password}`                             | `200 {user, csrfToken}` + cookie. Rate limit: 10 per 15 min per IP + email                                                               |
+| POST   | `/logout`  | —                                               | `204`                                                                                                                                    |
+| GET    | `/me`      | —                                               | `200 {user, csrfToken}` or `401`                                                                                                         |
+| GET    | `/session` | —                                               | Always `200`: `{user, csrfToken}`, or `{user: null, csrfToken: null}` when logged out. The UI's startup probe; `Cache-Control: no-store` |
 
 ## Projects: `/api/projects`
 

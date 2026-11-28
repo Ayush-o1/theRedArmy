@@ -2,6 +2,52 @@
 
 All notable changes to this project are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-11-28
+
+A product and documentation release. Research, the measured audit and the plan behind it: [docs/research-and-design-audit.md](docs/research-and-design-audit.md), [docs/PRODUCT_IMPROVEMENT_PLAN.md](docs/PRODUCT_IMPROVEMENT_PLAN.md).
+
+### Added
+
+- **Results that explain themselves.**
+  - On the run page, each failing case shows its first failed check inline.
+  - Cases that regressed against the baseline are tagged and have a _Regressed_ filter.
+  - While a run is active, the page shows how many jobs are waiting, running and finished.
+- **Word-level diff on the comparison page**, next to the failed checks on each side. Cases that passed in both runs are hidden until you ask for them.
+- **Run history filters** for status, prompt and suite, using the existing API parameters. _New run_ is now a panel above the history.
+- **Getting-started checklist** in each project, with completed steps ticked.
+- **Create the example project:** builds the Monsoon Market example through the public API as the signed-in user, then starts both runs. The example data lives in `public/js/example-project.js` and is shared with `npm run db:seed`.
+- **`GET /api/auth/session`:** the UI's startup probe. It answers `200` with `{ user: null }` when logged out, so a first visit no longer logs a failed request. `GET /api/auth/me` is unchanged.
+- **Accessibility:**
+  - a title per page;
+  - focus moves to the page heading after navigation;
+  - a skip link;
+  - underlined links;
+  - 24 px minimum targets;
+  - table captions;
+  - keyboard-scrollable output boxes;
+  - run completion announced to assistive technology.
+- **Design tokens** shared by the app and the website: `public/css/tokens.css`. Documented in `docs/design-system.md`.
+- **Redesigned public website** with a product tour of real screens, built by `scripts/build-site.sh`.
+- **Screenshot capture:** `scripts/capture-screenshots.js` regenerates the README and website screenshots from the running app.
+- **New docs:** a documentation index (`docs/README.md`), an operations runbook (`docs/operations.md`) and the design system.
+- **Browser tests:** axe checks (WCAG 2.0–2.2 A/AA) on every main page, the example-project flow and keyboard behaviour. `PW_ALL_BROWSERS=1` adds Firefox and WebKit.
+
+### Changed
+
+- **App visual identity:**
+  - the red brand mark;
+  - ink primary buttons;
+  - monospaced section labels;
+  - blue only for running, focus and selection.
+- **Website performance:**
+  - Removed the decorative full-hero gradient grid and the blurred header. They caused 1.8 s of Total Blocking Time on mobile.
+  - The website's CSP now allows `connect-src 'self'`, so tools can read `robots.txt`.
+
+### Fixed
+
+- Horizontal page scrolling at phone widths on the runs, comparison and providers pages.
+- A text colour below 4.5:1 contrast, and an undersized disclosure target on the providers page.
+
 ## [1.0.0] - 2026-11-28
 
 The first tagged release, and the first public deployment.
@@ -39,4 +85,5 @@ The first tagged release, and the first public deployment.
 
 - Setup, configuration, deployment, CI/CD, architecture, database, API, decisions, testing and learning guides; `SECURITY.md` and `CONTRIBUTING.md`.
 
+[1.1.0]: https://github.com/Ayush-o1/theRedArmy/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Ayush-o1/theRedArmy/releases/tag/v1.0.0

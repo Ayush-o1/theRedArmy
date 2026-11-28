@@ -12,3 +12,4 @@ test-results/
 
 # Website build output (screenshots are copied in from docs/images at build time)
 site/images/
+site/tokens.css

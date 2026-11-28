@@ -1,0 +1,77 @@
+/* theRedArmy design tokens, shared by the application (public/) and the
+   website (site/, which copies this file at build time).
+
+   Colour carries meaning. Red marks what broke (failed and regressed cases)
+   and is also the brand colour, used sparingly. Green is passing, amber is an
+   error, blue is "in progress", focus and selection. Everything else is ink
+   on paper. See docs/design-system.md. */
+
+:root {
+  /* Surfaces */
+  --bg: #f6f6f3;
+  --bg-alt: #efefea;
+  --surface: #ffffff;
+  --surface-sunken: #f0f0ec;
+  --border: #e2e2dc;
+  --border-strong: #c9c9c0;
+
+  /* Text (contrast on --surface: 16.7:1, 6.7:1, 5.1:1) */
+  --text: #1b1b19;
+  --muted: #5c5c55;
+  --faint: #6e6e67;
+
+  /* Brand */
+  --brand: #b42318;
+  --brand-hover: #931c13;
+
+  /* Ink: primary actions and links */
+  --ink: #1b1b19;
+  --ink-hover: #3a3a36;
+  --on-ink: #ffffff;
+
+  /* Status */
+  --pass: #1d7a4b;
+  --pass-soft: #e5f3eb;
+  --pass-line: #b7dcc6;
+  --fail: #b42318;
+  --fail-soft: #fbeae8;
+  --fail-line: #efc2bd;
+  --warn: #8a5300;
+  --warn-soft: #fbf1df;
+  --warn-line: #ecd3a7;
+  --run: #2f5bd3;
+  --run-soft: #e9eefc;
+  --neutral-soft: #eef0f3;
+
+  /* Diff */
+  --del-bg: #fbdcd7;
+  --ins-bg: #d4eedd;
+
+  /* Focus */
+  --focus: #2f5bd3;
+
+  /* Type */
+  --font: ui-sans-serif, -apple-system, 'Segoe UI', Inter, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+
+  /* Space (4 px scale) */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+
+  /* Shape */
+  --radius: 6px;
+  --radius-lg: 10px;
+  --target: 24px; /* WCAG 2.2 2.5.8 minimum target size */
+
+  color-scheme: light;
+}

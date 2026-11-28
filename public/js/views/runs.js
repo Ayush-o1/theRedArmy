@@ -16,6 +16,7 @@ function runsTable(projectId, runs) {
     h(
       'table',
       null,
+      h('caption', { class: 'sr-only' }, 'Runs, newest first'),
       h(
         'thead',
         null,
@@ -149,26 +150,91 @@ function newRunForm(projectId, { prompts, suites, providers, completedRuns }) {
   });
 }
 
-function setupChecklist(projectId, { prompts, suites, providers }) {
-  const missing = [
-    !providers.length &&
-      h(
-        'li',
-        null,
-        h('a', { href: `#/p/${projectId}/providers` }, 'Add a provider'),
-        ' (the simulated one needs no API key)',
+// Progress towards a first run, with completed steps ticked.
+function setupChecklist(projectId, { prompts, suites, providers, hasRuns }) {
+  const steps = [
+    [
+      providers.length > 0,
+      'Add a provider',
+      'The built-in simulator needs no API key.',
+      `#/p/${projectId}/providers`,
+    ],
+    [prompts.length > 0, 'Create a prompt', 'A template with {{variables}}.', `#/p/${projectId}/prompts`],
+    [
+      suites.length > 0,
+      'Create a test suite',
+      'Cases: variables plus checks on the output.',
+      `#/p/${projectId}/suites`,
+    ],
+    [hasRuns, 'Start a run', 'Use New run below once the first three steps are done.', null],
+  ];
+  const doneCount = steps.filter(([done]) => done).length;
+  return h(
+    'section',
+    { class: 'block', 'aria-labelledby': 'setup-title' },
+    h(
+      'header',
+      null,
+      h('h2', { id: 'setup-title' }, 'Get started'),
+      h('span', { class: 'muted small' }, `${doneCount} of ${steps.length} done`),
+    ),
+    h(
+      'ol',
+      { class: 'checklist' },
+      steps.map(([done, title, text, href], i) =>
+        h(
+          'li',
+          { class: done ? 'done' : null },
+          h('span', { class: 'mark', 'aria-hidden': 'true' }, done ? '✓' : String(i + 1)),
+          h(
+            'span',
+            null,
+            h('span', { class: 'step-title' }, title),
+            h('span', { class: 'sr-only' }, done ? ' (done)' : ' (to do)'),
+            h('br'),
+            h('span', { class: 'step-text' }, text),
+          ),
+          href && !done ? h('a', { class: 'btn', href }, title.replace(/^(Add|Create) an? /, 'Open ')) : null,
+        ),
       ),
-    !prompts.length && h('li', null, h('a', { href: `#/p/${projectId}/prompts` }, 'Create a prompt')),
-    !suites.length && h('li', null, h('a', { href: `#/p/${projectId}/suites` }, 'Create a test suite')),
-  ].filter(Boolean);
-  return emptyState('Almost ready to run', h('ol', { class: 'muted' }, missing));
+    ),
+  );
+}
+
+const STATUSES = [
+  ['', 'Any status'],
+  ['QUEUED', 'Queued'],
+  ['RUNNING', 'Running'],
+  ['COMPLETED', 'Completed'],
+  ['CANCELLED', 'Cancelled'],
+];
+
+// Filters above the history. Every option maps to a query parameter that
+// GET /runs supports, so filtering happens in the database, not in the page.
+function filterBar(prompts, suites, onChange) {
+  const select = (name, label, options) =>
+    field(
+      label,
+      h(
+        'select',
+        { name, onchange: onChange },
+        options.map(([value, text]) => h('option', { value }, text)),
+      ),
+    );
+  return h(
+    'form',
+    { class: 'toolbar', role: 'search', 'aria-label': 'Filter runs', onsubmit: (e) => e.preventDefault() },
+    select('status', 'Status', STATUSES),
+    select('promptId', 'Prompt', [['', 'Any prompt'], ...prompts.map((p) => [p.id, p.name])]),
+    select('suiteId', 'Test suite', [['', 'Any suite'], ...suites.map((x) => [x.id, x.name])]),
+    h('span', { class: 'count', 'aria-live': 'polite' }),
+  );
 }
 
 export async function runsView({ projectId }) {
   const page = await projectPage(projectId, 'runs');
   if (!page) return;
   const base = `/projects/${projectId}`;
-  let cursor = null;
 
   await loadInto(
     page.main,
@@ -183,52 +249,81 @@ export async function runsView({ projectId }) {
       return {
         runs,
         prompts: prompts.prompts,
+        allSuites: suites.suites,
         suites: suites.suites.filter((s) => s.caseCount > 0),
         providers: providers.providers,
         completedRuns: completed.runs,
       };
     },
     (data) => {
-      cursor = data.runs.nextCursor;
+      const hasRuns = data.runs.runs.length > 0;
+      const ready = data.prompts.length && data.suites.length && data.providers.length;
+      let cursor = data.runs.nextCursor;
+      let allRuns = [...data.runs.runs];
+      let query = '';
+
       const tableSlot = h('div');
-      const allRuns = [...data.runs.runs];
       const moreButton = h('button', { type: 'button' }, 'Load older runs');
+      const bar = hasRuns ? filterBar(data.prompts, data.allSuites, () => applyFilters()) : null;
+      const count = bar?.querySelector('.count');
+
       const renderTable = () => {
-        mount(tableSlot, runsTable(projectId, allRuns));
+        mount(
+          tableSlot,
+          allRuns.length
+            ? runsTable(projectId, allRuns)
+            : emptyState('No runs match these filters', 'Change or clear the filters above.'),
+        );
         moreButton.hidden = !cursor;
+        if (count) count.textContent = `${allRuns.length}${cursor ? '+' : ''} shown`;
       };
+
+      async function applyFilters() {
+        const params = new URLSearchParams();
+        for (const el of bar.elements) if (el.name && el.value) params.set(el.name, el.value);
+        query = params.toString() ? `&${params}` : '';
+        tableSlot.setAttribute('aria-busy', 'true');
+        try {
+          const next = await get(`${base}/runs?limit=25${query}`);
+          allRuns = [...next.runs];
+          cursor = next.nextCursor;
+          renderTable();
+        } finally {
+          tableSlot.removeAttribute('aria-busy');
+        }
+      }
+
       moreButton.addEventListener('click', async () => {
         moreButton.disabled = true;
-        const next = await get(`${base}/runs?limit=25&cursor=${cursor}`);
-        allRuns.push(...next.runs);
-        cursor = next.nextCursor;
-        moreButton.disabled = false;
-        renderTable();
+        try {
+          const next = await get(`${base}/runs?limit=25&cursor=${cursor}${query}`);
+          allRuns.push(...next.runs);
+          cursor = next.nextCursor;
+          renderTable();
+        } finally {
+          moreButton.disabled = false;
+        }
       });
-
-      const ready = data.prompts.length && data.suites.length && data.providers.length;
-      if (allRuns.length) renderTable();
+      renderTable();
 
       return [
-        pageHead(
-          page.project.name,
-          page.project.description || 'Run prompt versions against your test suites.',
-        ),
+        pageHead('Runs', page.project.description || 'Run prompt versions against your test suites.'),
+        hasRuns && ready ? null : setupChecklist(projectId, { ...data, hasRuns }),
+        ready
+          ? h(
+              'details',
+              { class: 'disclosure', open: !hasRuns },
+              h('summary', null, 'New run'),
+              h('div', { class: 'panel-body' }, newRunForm(projectId, data)),
+            )
+          : null,
         h(
           'section',
-          { class: 'block' },
-          h('header', null, h('h2', null, 'Start a run')),
-          ready
-            ? h('div', { class: 'panel panel-body' }, newRunForm(projectId, data))
-            : setupChecklist(projectId, data),
-        ),
-        h(
-          'section',
-          { class: 'block' },
-          h('header', null, h('h2', null, 'Recent runs')),
-          allRuns.length
-            ? [tableSlot, h('div', { class: 'actions', style: { marginTop: '10px' } }, moreButton)]
-            : emptyState('No runs yet', 'Runs you start will appear here.'),
+          { class: 'block', 'aria-labelledby': 'history-title' },
+          h('header', null, h('h2', { id: 'history-title' }, 'Run history')),
+          hasRuns
+            ? [bar, tableSlot, h('div', { class: 'actions', style: { marginTop: '10px' } }, moreButton)]
+            : emptyState('No runs yet', 'Runs you start will appear here, newest first.'),
         ),
       ];
     },

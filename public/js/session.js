@@ -8,10 +8,13 @@ export function user() {
   return currentUser;
 }
 
+// /auth/session answers 200 whether or not anyone is logged in, so a
+// first-time visitor's page load does not log a failed request.
 export async function restoreSession() {
   try {
-    const data = await get('/auth/me');
-    setSession(data);
+    const data = await get('/auth/session');
+    if (data.user) setSession(data);
+    else currentUser = null;
   } catch {
     currentUser = null;
   }

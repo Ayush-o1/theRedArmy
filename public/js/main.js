@@ -40,5 +40,15 @@ route('/p/:projectId/settings', authed(settingsView));
 
 setUnauthorizedHandler(() => navigate('/login'));
 
+// The app routes on the URL hash, so a plain href="#main" would navigate.
+// The skip link moves focus to the main content instead.
+document.querySelector('.skip-link')?.addEventListener('click', (event) => {
+  event.preventDefault();
+  const main = document.getElementById('main');
+  if (!main) return;
+  main.setAttribute('tabindex', '-1');
+  main.focus();
+});
+
 await restoreSession();
 startRouter();

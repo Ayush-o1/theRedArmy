@@ -15,7 +15,17 @@ export default defineConfig({
     baseURL: 'http://localhost:3100',
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  // CI runs Chromium. PW_ALL_BROWSERS=1 adds Firefox and WebKit (Safari's
+  // engine) for local cross-browser checks: `npx playwright install firefox webkit` first.
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    ...(process.env.PW_ALL_BROWSERS
+      ? [
+          { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+          { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+        ]
+      : []),
+  ],
   // One shell command starts the worker in the background and the API in the
   // foreground. Playwright stops the whole process group when tests finish.
   webServer: {

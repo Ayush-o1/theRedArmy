@@ -1,4 +1,4 @@
-# Runs on every push and pull request: static checks, then the full test
+# Runs on pushes to main and on pull requests: static checks, then the full test
 # suite against real Postgres and Redis containers, then the browser tests.
 name: CI
 
@@ -81,3 +81,67 @@ jobs:
 
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
+
+  # The same browser tests in Firefox and WebKit (Safari's engine). Separate
+  # from the required `test` job so a browser-specific problem is visible
+  # without blocking the gate; WebKit found the upgrade-insecure-requests bug.
+  browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: theredarmy
+          POSTGRES_PASSWORD: theredarmy
+          POSTGRES_DB: theredarmy_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U theredarmy"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7.4-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://theredarmy:theredarmy@localhost:5432/theredarmy_test?schema=public
+      REDIS_URL: redis://localhost:6379/1
+      ALLOW_PRIVATE_PROVIDER_URLS: 'true'
+      LOG_LEVEL: silent
+      PW_ALL_BROWSERS: '1'
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Generate test encryption key
+        run: echo "ENCRYPTION_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Apply migrations
+        run: npm run test:db
+
+      - name: Install Firefox and WebKit
+        run: npx playwright install --with-deps firefox webkit
+
+      - name: End-to-end tests in Firefox and WebKit
+        run: npx playwright test --project=firefox --project=webkit
+
+      - name: Upload Playwright traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-traces-browsers
+          path: test-results/
+          retention-days: 7

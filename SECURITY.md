@@ -29,7 +29,7 @@ The demo is provided as-is, can be reset at any time, and has no availability gu
 
 ## Supported versions
 
-Only the latest release (currently 1.0.x) and the `main` branch receive security fixes. The public demo always runs `main`.
+Only the latest release (currently 1.1.x) and the `main` branch receive security fixes. The public demo always runs `main`.
 
 ## How the application protects itself
 

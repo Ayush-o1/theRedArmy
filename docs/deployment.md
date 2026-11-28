@@ -25,13 +25,13 @@ flowchart LR
   W -->|TLS, CA-verified<br/>session pooler| P[(Supabase PostgreSQL<br/>Singapore)]
 ```
 
-| Component      | Where                                                | Notes                                                                                                                |
-| -------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Website        | Render static site, built from [`site/`](../site/)   | Plain HTML and CSS on Render's CDN. The build step copies the screenshots from `docs/images/`.                       |
-| API and worker | Render web service (free), Docker, region Singapore  | One container runs [`src/all.js`](../src/all.js): migrations, then the API and one worker as two processes           |
-| PostgreSQL     | Supabase (free), region `ap-southeast-1` (Singapore) | Reached through the Supavisor session pooler with TLS verified against Supabase's CA                                 |
-| Redis          | Render Key Value (free), region Singapore            | No public endpoint: the IP allow-list is empty, so only services in the same Render workspace and region can connect |
-| Deploys        | Render auto-deploys `main` after every push          | Both the website and the application                                                                                 |
+| Component      | Where                                                | Notes                                                                                                                                                                                                 |
+| -------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Website        | Render static site, built from [`site/`](../site/)   | Plain HTML and CSS on Render's CDN. Build command `sh scripts/build-site.sh` copies the screenshots from `docs/images/` and the design tokens from `public/css/tokens.css`; publish directory `site`. |
+| API and worker | Render web service (free), Docker, region Singapore  | One container runs [`src/all.js`](../src/all.js): migrations, then the API and one worker as two processes                                                                                            |
+| PostgreSQL     | Supabase (free), region `ap-southeast-1` (Singapore) | Reached through the Supavisor session pooler with TLS verified against Supabase's CA                                                                                                                  |
+| Redis          | Render Key Value (free), region Singapore            | No public endpoint: the IP allow-list is empty, so only services in the same Render workspace and region can connect                                                                                  |
+| Deploys        | Render auto-deploys `main` after every push          | Both the website and the application                                                                                                                                                                  |
 
 ### Why one container runs both processes
 

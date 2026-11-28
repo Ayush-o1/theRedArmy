@@ -1,6 +1,14 @@
 import { del, get, post } from '../api.js';
 import { h, mount } from '../dom.js';
-import { confirmAction, errorAlert, pageHead, progressBar, statusBadge, toast } from '../components.js';
+import {
+  announce,
+  confirmAction,
+  errorAlert,
+  pageHead,
+  progressBar,
+  statusBadge,
+  toast,
+} from '../components.js';
 import { dateTime, duration, number, plural, shortId, usd } from '../format.js';
 import { navigate } from '../router.js';
 import { projectPage } from './common.js';
@@ -49,6 +57,15 @@ function stats(run) {
       errored: p.ERROR,
       running: p.RUNNING,
     }),
+    isActive(run)
+      ? h(
+          'p',
+          { class: 'queue', 'aria-label': 'Job queue' },
+          h('span', null, h('b', null, number(p.PENDING ?? 0)), ' waiting in the queue'),
+          h('span', null, h('b', null, number(p.RUNNING ?? 0)), ' running on a worker'),
+          h('span', null, h('b', null, number(done)), ' finished'),
+        )
+      : null,
     h(
       'dl',
       { class: 'stats', style: { marginTop: '12px' } },
@@ -82,8 +99,22 @@ function assertionList(results) {
   );
 }
 
-function caseRow(c, openNames) {
+// The first reason a case did not pass, shown without expanding the row.
+export function failureReason(c) {
+  if (c.error) return { text: c.error, error: true };
+  const failed = (c.assertionResults ?? []).find((r) => !r.passed);
+  return failed ? { text: `${failed.type}: ${failed.message}`, error: false } : null;
+}
+
+function caseRow(c, openNames, category) {
+  const reason = c.status === 'FAILED' || c.status === 'ERROR' ? failureReason(c) : null;
   const meta = [
+    category === 'regressed'
+      ? h('span', { class: 'tag regressed', title: 'Passed in the baseline run, fails now' }, 'Regressed')
+      : null,
+    category === 'fixed'
+      ? h('span', { class: 'tag', title: 'Failed in the baseline run, passes now' }, 'Fixed')
+      : null,
     c.cacheHit ? h('span', { class: 'tag' }, 'cached') : null,
     c.attempts > 1
       ? h('span', { class: 'tag', title: 'Transient errors were retried' }, `${c.attempts} attempts`)
@@ -97,7 +128,12 @@ function caseRow(c, openNames) {
       'summary',
       null,
       statusBadge(c.status),
-      h('span', null, c.caseName),
+      h(
+        'span',
+        { class: 'case-title' },
+        h('span', { class: 'case-name' }, c.caseName),
+        reason ? h('span', { class: `case-reason${reason.error ? ' error' : ''}` }, reason.text) : null,
+      ),
       h('span', { class: 'actions case-meta' }, meta),
     ),
     h(
@@ -108,8 +144,19 @@ function caseRow(c, openNames) {
       h(
         'div',
         { class: 'two' },
-        h('div', null, h('h3', null, 'Prompt sent'), h('pre', null, c.renderedPrompt ?? '—')),
-        h('div', null, h('h3', null, 'Model output'), h('pre', null, c.output ?? '—')),
+        // Long text scrolls inside the box, so the boxes are focusable (WCAG 2.1.1).
+        h(
+          'div',
+          null,
+          h('h3', null, 'Prompt sent'),
+          h('pre', { tabindex: 0, 'aria-label': 'Prompt sent' }, c.renderedPrompt ?? '—'),
+        ),
+        h(
+          'div',
+          null,
+          h('h3', null, 'Model output'),
+          h('pre', { tabindex: 0, 'aria-label': 'Model output' }, c.output ?? '—'),
+        ),
       ),
       h(
         'p',
@@ -126,8 +173,10 @@ function caseRow(c, openNames) {
   return details;
 }
 
+// [key, label, predicate(case, category)]
 const FILTERS = [
   ['all', 'All', () => true],
+  ['regressed', 'Regressed', (c, category) => category === 'regressed'],
   ['failing', 'Not passing', (c) => c.status === 'FAILED' || c.status === 'ERROR'],
   ['passed', 'Passed', (c) => c.status === 'PASSED'],
 ];
@@ -141,10 +190,16 @@ export async function runDetailView({ projectId, runId }) {
   let filter = 'all';
   let timer = null;
   let stopped = false;
+  let wasActive = null;
+  // caseName -> comparison category ('regressed', 'fixed', ...), loaded once
+  // the run has finished and only if it has a baseline.
+  let categories = null;
 
   function render(run) {
+    const categoryOf = (c) => categories?.get(c.caseName) ?? null;
     const fn = FILTERS.find(([key]) => key === filter)[2];
-    const visible = run.cases.filter(fn);
+    const visible = run.cases.filter((c) => fn(c, categoryOf(c)));
+    const filters = FILTERS.filter(([key]) => key !== 'regressed' || categories);
     const actions = [];
     if (isActive(run)) {
       actions.push(
@@ -261,7 +316,7 @@ export async function runDetailView({ projectId, runId }) {
           h(
             'div',
             { class: 'filters', role: 'group', 'aria-label': 'Filter cases' },
-            FILTERS.map(([key, label, f]) =>
+            filters.map(([key, label, f]) =>
               h(
                 'button',
                 {
@@ -272,7 +327,7 @@ export async function runDetailView({ projectId, runId }) {
                     render(run);
                   },
                 },
-                `${label} (${run.cases.filter(f).length})`,
+                `${label} (${run.cases.filter((c) => f(c, categoryOf(c))).length})`,
               ),
             ),
           ),
@@ -281,19 +336,38 @@ export async function runDetailView({ projectId, runId }) {
           ? h(
               'div',
               { class: 'panel' },
-              visible.map((c) => caseRow(c, openNames)),
+              visible.map((c) => caseRow(c, openNames, categoryOf(c))),
             )
           : h('p', { class: 'muted' }, 'No cases match this filter.'),
       ),
     );
   }
 
+  async function loadCategories(run) {
+    if (categories || !run.baselineRunId || isActive(run)) return;
+    try {
+      const cmp = await get(`/projects/${projectId}/runs/compare?base=${run.baselineRunId}&head=${run.id}`);
+      categories = new Map(cmp.items.map((i) => [i.caseName, i.category]));
+    } catch {
+      // The markers are an extra; the page works without them.
+    }
+  }
+
   async function refresh() {
     try {
       const { run } = await get(path);
       if (stopped || !main.isConnected) return;
+      await loadCategories(run);
+      if (stopped || !main.isConnected) return;
       render(run);
-      if (isActive(run)) timer = setTimeout(refresh, POLL_MS);
+      const active = isActive(run);
+      if (wasActive && !active) {
+        announce(
+          `Run ${run.status.toLowerCase()}: ${run.progress.PASSED ?? 0} passed, ${(run.progress.FAILED ?? 0) + (run.progress.ERROR ?? 0)} not passing. Gate ${run.gate.status}.`,
+        );
+      }
+      wasActive = active;
+      if (active) timer = setTimeout(refresh, POLL_MS);
     } catch (err) {
       if (!stopped && main.isConnected) mount(main, errorAlert(err));
     }

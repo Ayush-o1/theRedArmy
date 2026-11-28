@@ -8,6 +8,7 @@
 
 const routes = [];
 let cleanup = null;
+let firstRender = true;
 
 export function route(pattern, view) {
   // '/p/:projectId/runs/:runId' -> regex with named groups
@@ -38,10 +39,25 @@ export async function render() {
       const result = await view(match.groups ?? {});
       if (typeof result === 'function') cleanup = result;
       window.scrollTo(0, 0);
+      focusHeading();
       return;
     }
   }
   navigate('/');
+}
+
+// After in-app navigation, move focus to the new page's heading so keyboard
+// and screen-reader users start at the top of the new content (WCAG 2.4.3).
+// Not on the first load: the browser's default starting point is right there.
+function focusHeading() {
+  if (firstRender) {
+    firstRender = false;
+    return;
+  }
+  const heading = document.querySelector('#main h1, #main h2');
+  if (!heading) return;
+  heading.setAttribute('tabindex', '-1');
+  heading.focus({ preventScroll: true });
 }
 
 export function startRouter() {
