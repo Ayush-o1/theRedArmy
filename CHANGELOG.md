@@ -31,6 +31,10 @@ The first tagged release, and the first public deployment.
 
 - The startup check between `PROVIDER_TIMEOUT_MS` and `JOB_LEASE_SECONDS` rejected a gap of exactly 5 seconds, although its message says "at least 5 seconds". A 5-second gap is now accepted, with boundary tests.
 
+### Security
+
+- `effect` (a dependency of the Prisma CLI) is overridden to 3.22.5 for [GHSA-7589-6fvf-x4pw](https://github.com/advisories/GHSA-7589-6fvf-x4pw) (ReDoS, fixed in 3.22.1). The newest Prisma 7 release still pins the vulnerable version.
+
 ### Documentation
 
 - Setup, configuration, deployment, CI/CD, architecture, database, API, decisions, testing and learning guides; `SECURITY.md` and `CONTRIBUTING.md`.
