@@ -131,7 +131,9 @@ The [Production smoke test](../.github/workflows/production-smoke.yml) workflow 
 
 ## Verification record
 
-What was checked on the live deployment on 2026-11-28, after the first deploy of `main`:
+### Release 1.0 (first deploy, 2026-11-28)
+
+What was checked on the live deployment after the first deploy of `main`:
 
 | Check                                    | Result                                                                                                      |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -147,6 +149,28 @@ What was checked on the live deployment on 2026-11-28, after the first deploy of
 | Website                                  | All pages and assets `200` over HTTPS; no console errors at 1440, 820 and 375 px                            |
 
 The website is served with `Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`, `X-Frame-Options: DENY`, `Referrer-Policy` and `Permissions-Policy`, set as Render static-site headers, plus Render's own HSTS and `nosniff`.
+
+### Release 1.1 (commit `2fa21fc`, 2026-11-28)
+
+| Check                                       | Result                                                                                                   |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Deploys                                     | Both services live on the merge commit; CI green on `main`                                               |
+| Website build                               | `sh scripts/build-site.sh` (tokens and AVIF screenshots served; all assets `200`)                        |
+| `scripts/smoke-test.js`                     | 27/27                                                                                                    |
+| `e2e/experience.spec.js` against production | 2/2 in Chromium and 2/2 in WebKit: example project to 7 regressions, axe on every main page, keyboard    |
+| `GET /api/auth/session` logged out          | `200 {"user":null,"csrfToken":null}`                                                                     |
+| CSP                                         | App still sends `upgrade-insecure-requests` (production only); website CSP includes `connect-src 'self'` |
+
+Lighthouse 12 on production, before → after 1.1:
+
+| Page    | Preset  | Performance | Accessibility | Best practices | SEO      | Notes                              |
+| ------- | ------- | ----------- | ------------- | -------------- | -------- | ---------------------------------- |
+| Website | mobile  | 70 → 99     | 100 → 100     | 100 → 100      | 92 → 100 | TBT 1,810 → 50 ms; LCP 1.3 → 1.6 s |
+| Website | desktop | 100 → 98    | 100 → 100     | 100 → 100      | 92 → 100 | LCP 0.4 → 0.7 s                    |
+| App     | mobile  | 99 → 98     | 96 → 100      | 96 → 100       | 100      | LCP 1.4 s, CLS 0.017               |
+| App     | desktop | 99 → 99     | 96 → 100      | 96 → 100       | 100      |                                    |
+
+The website's LCP rose slightly because the page now shows real screenshots; it stays well inside the 2.5 s "good" threshold.
 
 ## Deploying changes
 

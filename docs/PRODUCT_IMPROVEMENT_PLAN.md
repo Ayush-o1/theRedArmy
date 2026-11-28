@@ -9,18 +9,18 @@ Rules for every phase:
 - The strict CSP stays.
 - Every phase ends with lint, format check and the relevant tests passing.
 
-| Phase | Name                                     | Status      |
-| ----- | ---------------------------------------- | ----------- |
-| 0     | Research and technical audit             | Done        |
-| 1     | Positioning and information architecture | Done        |
-| 2     | Design system                            | Done        |
-| 3     | Public website                           | Done        |
-| 4     | Application frontend                     | Done        |
-| 5     | Workflows and feedback states            | Done        |
-| 6     | Documentation                            | Done        |
-| 7     | Accessibility, performance, responsive   | Done        |
-| 8     | Integration testing and production check | In progress |
-| 9     | GitHub, release and deployment           | In progress |
+| Phase | Name                                     | Status |
+| ----- | ---------------------------------------- | ------ |
+| 0     | Research and technical audit             | Done   |
+| 1     | Positioning and information architecture | Done   |
+| 2     | Design system                            | Done   |
+| 3     | Public website                           | Done   |
+| 4     | Application frontend                     | Done   |
+| 5     | Workflows and feedback states            | Done   |
+| 6     | Documentation                            | Done   |
+| 7     | Accessibility, performance, responsive   | Done   |
+| 8     | Integration testing and production check | Done   |
+| 9     | GitHub, release and deployment           | Done   |
 
 ## Phase 0 — Research and technical audit
 
@@ -162,9 +162,9 @@ Rules for every phase:
   - **Changelog and README:** updated `CHANGELOG.md` and README links.
 - **Acceptance:** release published on the deployed commit; README and GitHub "About" links verified.
 
-## Results (measured before merge)
+## Results
 
-Local measurements on the feature branch. Production measurements after the merge are recorded in [deployment.md](deployment.md#verification-record).
+Measured on the feature branch before the merge. The production measurements after the merge (PR #6, release v1.1.0) are in [deployment.md](deployment.md#release-11-commit-2fa21fc-2026-11-28); on production, website mobile performance went from 70 to 99, and app accessibility and best practices from 96 to 100.
 
 | Check                                 | Before                                                                    | After                                                         |
 | ------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------- |
