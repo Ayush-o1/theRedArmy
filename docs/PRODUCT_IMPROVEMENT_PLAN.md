@@ -9,18 +9,18 @@ Rules for every phase:
 - The strict CSP stays.
 - Every phase ends with lint, format check and the relevant tests passing.
 
-| Phase | Name                                     | Status  |
-| ----- | ---------------------------------------- | ------- |
-| 0     | Research and technical audit             | Done    |
-| 1     | Positioning and information architecture | Planned |
-| 2     | Design system                            | Planned |
-| 3     | Public website                           | Planned |
-| 4     | Application frontend                     | Planned |
-| 5     | Workflows and feedback states            | Planned |
-| 6     | Documentation                            | Planned |
-| 7     | Accessibility, performance, responsive   | Planned |
-| 8     | Integration testing and production check | Planned |
-| 9     | GitHub, release and deployment           | Planned |
+| Phase | Name                                     | Status      |
+| ----- | ---------------------------------------- | ----------- |
+| 0     | Research and technical audit             | Done        |
+| 1     | Positioning and information architecture | Done        |
+| 2     | Design system                            | Done        |
+| 3     | Public website                           | Done        |
+| 4     | Application frontend                     | Done        |
+| 5     | Workflows and feedback states            | Done        |
+| 6     | Documentation                            | Done        |
+| 7     | Accessibility, performance, responsive   | Done        |
+| 8     | Integration testing and production check | In progress |
+| 9     | GitHub, release and deployment           | In progress |
 
 ## Phase 0 — Research and technical audit
 
@@ -161,3 +161,23 @@ Rules for every phase:
   - **Release:** v1.1.0. New user-facing features (example project, filters, diff, regression markers) and an additive API endpoint make this a minor release under SemVer.
   - **Changelog and README:** updated `CHANGELOG.md` and README links.
 - **Acceptance:** release published on the deployed commit; README and GitHub "About" links verified.
+
+## Results (measured before merge)
+
+Local measurements on the feature branch. Production measurements after the merge are recorded in [deployment.md](deployment.md#verification-record).
+
+| Check                                 | Before                                                                    | After                                                         |
+| ------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| axe (WCAG 2.0–2.2 A/AA), 12 app pages | 4 pages with violations (link-in-text-block, color-contrast, target-size) | 0 violations                                                  |
+| axe, website, 3 viewports             | not measured                                                              | 0 violations (Chromium and WebKit)                            |
+| Page titles                           | "theRedArmy" on every page                                                | Page · project · product                                      |
+| Horizontal overflow at 375 px         | runs 10 px, compare 35 px, providers 71 px                                | 0 on every page                                               |
+| Console errors on a logged-out visit  | 1 (`401 /api/auth/me`)                                                    | 0                                                             |
+| Lighthouse, website, mobile           | performance 70, TBT 1,810 ms, SEO 92 (production)                         | performance 100, TBT 0 ms, LCP 1.9 s, SEO 100 (local)         |
+| Lighthouse, app, mobile               | performance 99, accessibility 96, best practices 96 (production)          | performance 98, accessibility 100, best practices 100 (local) |
+| Unit + integration tests              | 80                                                                        | 90                                                            |
+| Browser tests                         | 2 (Chromium)                                                              | 4, in Chromium and WebKit locally; Firefox and WebKit in CI   |
+
+Local "after" numbers ran against a local server without compression, so they are not directly comparable with production; the production re-measurement is the like-for-like comparison.
+
+Not tested: screen readers (none available in this environment). Firefox could not be launched in this environment, so Firefox results come from the CI `browsers` job only.
