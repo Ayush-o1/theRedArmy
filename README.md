@@ -3,9 +3,20 @@
 Self-hosted regression testing for LLM prompts. Write test cases once, run every new prompt version against them in background workers and see exactly which cases broke. A CI pipeline can call the API and fail the build when a prompt change causes a regression.
 
 [![CI](https://github.com/Ayush-o1/theRedArmy/actions/workflows/ci.yml/badge.svg)](https://github.com/Ayush-o1/theRedArmy/actions/workflows/ci.yml)
+[![Production smoke test](https://github.com/Ayush-o1/theRedArmy/actions/workflows/production-smoke.yml/badge.svg)](https://github.com/Ayush-o1/theRedArmy/actions/workflows/production-smoke.yml)
+[![Release](https://img.shields.io/github/v/release/Ayush-o1/theRedArmy)](https://github.com/Ayush-o1/theRedArmy/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Website:** [theredarmy.onrender.com](https://theredarmy.onrender.com) · **Live demo:** [theredarmy-app.onrender.com](https://theredarmy-app.onrender.com) (free tier: the first request after a quiet period can take up to a minute) · [How it is deployed](docs/deployment.md)
+|                      |                                                                                  |
+| -------------------- | -------------------------------------------------------------------------------- |
+| 🌐 **Website**       | [theredarmy.onrender.com](https://theredarmy.onrender.com)                       |
+| 🚀 **Live demo**     | [theredarmy-app.onrender.com](https://theredarmy-app.onrender.com)               |
+| 📘 **Documentation** | [docs/](docs/) · [deployment](docs/deployment.md) · [API reference](docs/api.md) |
+| 🔧 **Health check**  | [/api/health](https://theredarmy-app.onrender.com/api/health)                    |
+| ⭐ **Repository**    | [github.com/Ayush-o1/theRedArmy](https://github.com/Ayush-o1/theRedArmy)         |
+| 📦 **Releases**      | [Releases and changelog](https://github.com/Ayush-o1/theRedArmy/releases)        |
+
+The demo runs on free tiers: after a quiet period, the first request can take up to a minute while it starts. Anyone can sign up, so use the built-in simulator rather than real provider API keys.
 
 ![A prompt change caught as a regression](docs/images/run-detail.png)
 
