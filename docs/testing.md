@@ -66,6 +66,7 @@ In CI (GitHub Actions), Postgres and Redis run as service containers, and lint, 
 - SSRF: private, loopback, link-local, IPv4-mapped IPv6; bad schemes; credentials in URLs
 - Password hashing round-trip; encryption round-trip, random IV, tamper detection
 - Run comparison categories and the gate rules (baseline vs no baseline, errors always fail)
+- Configuration: the lease/timeout rule at its exact 5-second boundary (accepted) and one millisecond past it (rejected), `TRUST_PROXY` applied to Express, `DATABASE_POOL_MAX` validation and pool settings
 
 ### Integration (`test/integration/`)
 
@@ -114,6 +115,10 @@ In CI (GitHub Actions), Postgres and Redis run as service containers, and lint, 
 
 1. Sign up → project → simulated provider → prompt → suite with a check → run v1 (gate passes) → save v2 that drops required text → run v2 against v1 → gate fails with "1 case(s) regressed" → case shows the failing check → comparison view shows the regression.
 2. A test case whose output contains `<img onerror>` and `<script>` is displayed as text, and the script never executes.
+
+### Deployment smoke test (`scripts/smoke-test.js`)
+
+Not part of `npm test`: it runs against a live deployment through its public API only (`node scripts/smoke-test.js <url>`). It checks health, security headers, CORS, 401/404/CSRF handling, a v1→v2 regression run through the real worker with retries, the gate, and idempotent CI requests, then deletes what it created. A [scheduled workflow](../.github/workflows/production-smoke.yml) runs it against the public demo every day. See [deployment.md](deployment.md#production-smoke-test).
 
 ## Known gaps
 
