@@ -156,7 +156,7 @@ Follow-up you might get: _"So can the provider be called twice for one job?"_ Ye
 
 ### 4.4 "Why not just keep a database transaction open while calling the model?"
 
-A transaction holds a database connection and its locks for the whole call, which could be 30 seconds. With 50 concurrent jobs, that is 50 idle connections, and long transactions block database maintenance (vacuum). A lease is just a timestamp. And `config.js` refuses to start unless the provider timeout is more than 5 s shorter than the lease, so a healthy call can never outlive its lease.
+A transaction holds a database connection and its locks for the whole call, which could be 30 seconds. With 50 concurrent jobs, that is 50 idle connections, and long transactions block database maintenance (vacuum). A lease is just a timestamp. And `config.js` refuses to start unless the provider timeout is at least 5 s shorter than the lease, so a healthy call can never outlive its lease.
 
 ### 4.5 "Two workers finish the last two jobs at the same moment. Who marks the run complete?"
 
@@ -373,7 +373,7 @@ After each exercise, run `npm test` and `npm run lint`. Being able to say "I add
 - Running `npm test` against your development database: the tests **truncate every table**. `.env.test` must point at a separate database.
 - Forgetting to start the worker: runs stay `QUEUED` forever. The API never executes jobs itself.
 - Changing `ENCRYPTION_KEY`: existing provider keys can no longer be decrypted.
-- Behind a reverse proxy, Express sees the proxy's IP unless `trust proxy` is configured, so rate limits would apply to everyone at once.
+- Behind a reverse proxy, Express sees the proxy's IP unless `TRUST_PROXY` is set to the number of proxies, so rate limits would apply to everyone at once. Setting it too high is also wrong: clients could then spoof their IP with an `X-Forwarded-For` header.
 - The simulated provider echoes the prompt. A demo with it shows the pipeline, not model quality.
 - The project was renamed from PromptGate to theRedArmy. A local `.env` or Docker volume created before the rename keeps its old database names; the README explains how to update them. The `pgk_` API-key prefix and `pg_session` cookie name were kept on purpose, so existing keys and sessions still work.
 - Limitations are listed honestly in the [README](../README.md#known-limitations). Mention them before the interviewer finds them.

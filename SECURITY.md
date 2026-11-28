@@ -13,9 +13,19 @@ Include:
 - what an attacker could do with it;
 - the commit or version you tested.
 
-The maintainer aims to acknowledge reports within 7 days. Once a fix is ready, it is merged with a description of the issue, and you are credited unless you prefer not to be. Please give the fix time to land before disclosing the problem publicly.
+This is a personal project maintained by one person, so there is **no guaranteed response time**. Reports are read and handled as soon as practical, with priority over other work on the project. Once a fix is ready, it is merged with a description of the issue, and you are credited unless you prefer not to be. Please give the fix time to land before disclosing the problem publicly.
 
-This is a personal project with no hosted instance. Reports are about the code in this repository; there is no production deployment to test against, and there is no bug bounty.
+There is no bug bounty.
+
+## The public demo
+
+A demo instance runs at <https://theredarmy-app.onrender.com> (see [docs/deployment.md](docs/deployment.md)). Anyone can create an account on it, so do not store real provider API keys or confidential prompts there. If you test against it, please:
+
+- use only accounts you created yourself, and never try to access other users' data;
+- do not run load tests, denial-of-service attempts or automated scanners against it (it is a small free-tier instance);
+- report what you find privately as described above.
+
+The demo is provided as-is, can be reset at any time, and has no availability guarantee.
 
 ## Supported versions
 
@@ -43,7 +53,7 @@ The full table, with the code location of each control, is in [docs/architecture
 ## Known limitations
 
 - **DNS rebinding.** The SSRF check resolves the provider's hostname, and `fetch` resolves it again, so a hostile DNS server could answer differently the second time. Closing this needs the connection pinned to the checked address.
-- **No `trust proxy` configuration.** Behind a reverse proxy, every client appears to come from the proxy, so rate limits are shared by all users. Configure it before deploying behind one.
+- **`TRUST_PROXY` must match the deployment.** It defaults to 0 (no proxy). Behind a reverse proxy it must be set to the number of proxies, or every client appears to come from the proxy and shares one rate-limit counter; set too high, clients can spoof their IP with `X-Forwarded-For`.
 - **No password reset, email verification, multi-factor authentication or account lockout.** Login is protected only by its rate limit.
 - **The seeded demo password is public.** `npm run db:seed` is for local development; never run it against a reachable deployment.
 - **`ENCRYPTION_KEY` has no rotation procedure.** Changing it makes stored provider keys unreadable.

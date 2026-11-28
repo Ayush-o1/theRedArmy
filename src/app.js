@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
+import { config } from './config.js';
 import { prisma } from './db.js';
 import { redis } from './redis.js';
 import { requestContext } from './middleware/requestContext.js';
@@ -19,6 +20,10 @@ const publicDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
+  // Behind a reverse proxy, req.ip (used for rate-limit keys) must come from
+  // X-Forwarded-For, but only from the hops we trust; otherwise clients could
+  // spoof the header to dodge limits. 0 = no proxy, use the socket address.
+  if (config.TRUST_PROXY > 0) app.set('trust proxy', config.TRUST_PROXY);
 
   // Strict CSP: the frontend loads only its own scripts and styles, with no
   // inline <script>. Even if some output were rendered unsafely, injected

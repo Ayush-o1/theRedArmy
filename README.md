@@ -5,9 +5,11 @@ Self-hosted regression testing for LLM prompts. Write test cases once, run every
 [![CI](https://github.com/Ayush-o1/theRedArmy/actions/workflows/ci.yml/badge.svg)](https://github.com/Ayush-o1/theRedArmy/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+**Website:** [theredarmy.onrender.com](https://theredarmy.onrender.com) · **Live demo:** [theredarmy-app.onrender.com](https://theredarmy-app.onrender.com) (free tier: the first request after a quiet period can take up to a minute) · [How it is deployed](docs/deployment.md)
+
 ![A prompt change caught as a regression](docs/images/run-detail.png)
 
-**Contents:** [Why](#why-it-exists) · [Features](#what-it-does) · [How it works](#how-it-works) · [Stack](#tech-stack) · [Quick start](#quick-start) · [Demo](#demo-account) · [Tests](#tests) · [CI gate](#using-it-as-a-ci-gate) · [Structure](#project-structure) · [Docs](#documentation) · [Limitations](#known-limitations)
+**Contents:** [Why](#why-it-exists) · [Features](#what-it-does) · [How it works](#how-it-works) · [Stack](#tech-stack) · [Quick start](#quick-start) · [Demo](#demo-account) · [Tests](#tests) · [CI gate](#using-it-as-a-ci-gate) · [Deployment](#deployment) · [Structure](#project-structure) · [Docs](#documentation) · [Limitations](#known-limitations)
 
 ## Why it exists
 
@@ -142,11 +144,18 @@ curl -X POST "$THEREDARMY_URL/api/v1/runs" \
 
 Poll `GET /api/v1/runs/<id>` until `run.gate.status` is `passed` or `failed`. A retried step with the same `Idempotency-Key` gets the original run back. A complete GitHub Actions job: [docs/ci-cd.md](docs/ci-cd.md#example-github-actions-job). API reference: [docs/api.md](docs/api.md).
 
+## Deployment
+
+The public demo runs on free tiers: the API and a worker in one Docker container on Render ([`src/all.js`](src/all.js) starts both as separate processes after applying migrations), PostgreSQL on Supabase with CA-verified TLS, and Redis on Render Key Value with no public endpoint. A [daily workflow](.github/workflows/production-smoke.yml) runs [`scripts/smoke-test.js`](scripts/smoke-test.js) against it: a real run through the worker, the regression gate, the CI API and the security headers. Details, trade-offs and how to host your own: [docs/deployment.md](docs/deployment.md).
+
+Anyone can sign up on the demo. Do not enter real provider API keys there; use the built-in simulator.
+
 ## Project structure
 
 ```
 src/
   server.js, worker.js    process entry points
+  all.js                  migrations + API + worker in one container
   app.js                  Express app: security headers, middleware, routes
   config.js               environment validation
   engine/                 run execution: queue SQL, job processing, retries,
@@ -156,7 +165,9 @@ src/
   lib/                    crypto, errors, validation helpers
 public/                   web UI (static files, no build step)
 prisma/                   schema and migrations
-scripts/seed.js           demo data
+scripts/                 seed.js (demo data), smoke-test.js (deployment check)
+site/                     public website (static HTML and CSS)
+deploy/certs/             public CA certificates for database TLS
 test/                     unit and integration tests
 e2e/                      Playwright tests
 docs/                     documentation and screenshots
@@ -174,6 +185,7 @@ docs/                     documentation and screenshots
 | [decisions.md](docs/decisions.md)               | Design decisions, alternatives and trade-offs                      |
 | [testing.md](docs/testing.md)                   | Test strategy, commands and coverage                               |
 | [ci-cd.md](docs/ci-cd.md)                       | The CI workflow, and using theRedArmy as a gate                    |
+| [deployment.md](docs/deployment.md)             | How the public demo is hosted, and running your own instance       |
 | [research.md](docs/research.md)                 | How the problem was chosen, with sources                           |
 | [learning-guide.md](docs/learning-guide.md)     | The project explained from first principles                        |
 | [repository-audit.md](docs/repository-audit.md) | Repository quality audit and its decisions                         |
@@ -187,7 +199,7 @@ docs/                     documentation and screenshots
 - **Costs are estimates**, from token counts and the prices you enter.
 - **Real models via OpenAI-compatible APIs only**; no native Anthropic or Gemini adapter.
 - **No password reset or email verification.**
-- **Not production-hardened.** Security controls are implemented and tested, but there has been no external audit, load test or deployment. Behind a reverse proxy, Express `trust proxy` must be configured first ([configuration.md](docs/configuration.md#behind-a-reverse-proxy)).
+- **Not production-hardened.** Security controls are implemented and tested, and a demo is deployed on free tiers, but there has been no external audit or load test. Behind a reverse proxy, set `TRUST_PROXY` ([configuration.md](docs/configuration.md#behind-a-reverse-proxy)).
 
 ## Security
 
@@ -199,4 +211,4 @@ Setup, conventions and the checks a change must pass: [CONTRIBUTING.md](CONTRIBU
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Changes are listed in [CHANGELOG.md](CHANGELOG.md).

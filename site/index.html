@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>theRedArmy: regression testing for LLM prompts</title>
+    <meta
+      name="description"
+      content="theRedArmy is an open-source, self-hosted service that runs every new version of an LLM prompt against your test cases in background workers and shows exactly which cases regressed. Node.js, PostgreSQL, Redis."
+    />
+    <link rel="canonical" href="https://theredarmy.onrender.com/" />
+    <meta name="theme-color" content="#b42318" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="theRedArmy" />
+    <meta property="og:title" content="theRedArmy: catch prompt regressions before they ship" />
+    <meta
+      property="og:description"
+      content="Self-hosted regression testing for LLM prompts: test suites, background workers, baseline comparison and a CI gate."
+    />
+    <meta property="og:url" content="https://theredarmy.onrender.com/" />
+    <meta property="og:image" content="https://theredarmy.onrender.com/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="theRedArmy run page showing a prompt change that regressed 7 of 8 test cases"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="topbar">
+      <div class="wrap topbar-inner">
+        <a class="brand" href="#top" aria-label="theRedArmy home">
+          <img src="favicon.svg" alt="" width="22" height="22" />
+          <span>theRedArmy</span>
+        </a>
+        <nav aria-label="Sections">
+          <a href="#how">How it works</a>
+          <a href="#architecture">Architecture</a>
+          <a href="#get-started">Get started</a>
+          <a href="#docs">Docs</a>
+          <a class="nav-gh" href="https://github.com/Ayush-o1/theRedArmy">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- Hero -->
+      <section class="hero" id="top">
+        <div class="wrap hero-grid">
+          <div class="hero-copy">
+            <p class="eyebrow">Open source · self-hosted · MIT</p>
+            <h1>Catch prompt regressions before they ship.</h1>
+            <p class="lede">
+              theRedArmy runs every new version of an LLM prompt against your test cases in background
+              workers, compares the results with a baseline, and shows exactly which cases broke, in the
+              browser or as a failing CI step.
+            </p>
+            <div class="actions">
+              <a class="btn btn-primary" href="https://github.com/Ayush-o1/theRedArmy">
+                <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16">
+                  <path
+                    fill="currentColor"
+                    d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
+                  />
+                </svg>
+                View the repository
+              </a>
+              <a class="btn btn-secondary" href="#get-started">Get started</a>
+              <a class="btn btn-ghost" href="https://theredarmy-app.onrender.com/">Try the live demo →</a>
+            </div>
+            <ul class="stack" aria-label="Built with">
+              <li>Node.js 24</li>
+              <li>Express 5</li>
+              <li>PostgreSQL</li>
+              <li>Prisma 7</li>
+              <li>Redis</li>
+              <li>Vanilla JS</li>
+              <li>Docker</li>
+              <li>GitHub Actions</li>
+            </ul>
+          </div>
+
+          <figure class="terminal" aria-label="Example CI gate output">
+            <div class="terminal-bar">
+              <span></span><span></span><span></span><b>ci · prompt-regression</b>
+            </div>
+            <pre><code><span class="c-mute">$</span> curl -X POST "$THEREDARMY_URL/api/v1/runs" \
+    -H "Authorization: Bearer $THEREDARMY_KEY" \
+    -H "Idempotency-Key: $GITHUB_SHA" \
+    -d '{"prompt":"ticket-reply","suite":"core-tickets",
+         "provider":"simulator","baseline":"previous"}'
+<span class="c-ok">HTTP 202</span>  {"run":{"id":"389d01cc-…","status":"QUEUED",…}}
+
+<span class="c-mute">$</span> curl "$THEREDARMY_URL/api/v1/runs/$RUN_ID" \
+    | jq -c '.run.totals, .run.comparison.regressed, .run.gate'
+{"cases":8,"passed":1,"failed":7,"errored":0,"cached":0,"costUsd":0.0003156}
+<span class="c-bad">7</span>
+{"status":<span class="c-bad">"failed"</span>,"reasons":[<span class="c-bad">"7 case(s) regressed against the baseline"</span>]}
+
+<span class="c-mute">$</span> [ "$gate" = "passed" ] <span class="c-mute">→</span> <span class="c-bad">exit 1</span>, build fails</code></pre>
+            <figcaption>
+              The seeded demo: v2 of a support-reply prompt dropped the order number, so 7 of 8 cases
+              regressed.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- Problem / solution -->
+      <section class="section" id="problem">
+        <div class="wrap two-col">
+          <div>
+            <p class="kicker">The problem</p>
+            <h2>Every prompt change is a silent deploy.</h2>
+            <p>
+              Teams edit prompts constantly: to fix a bug, cut token cost or switch models. Each edit can
+              quietly break behaviour that used to work, and because model output varies, ordinary unit tests
+              catch this poorly. Studies of developers building LLM products report the same pain: classic
+              testing broke down, and it was hard to tell which output differences were real regressions.
+            </p>
+          </div>
+          <div>
+            <p class="kicker">The approach</p>
+            <h2>Treat prompts like code: version, test, gate.</h2>
+            <p>
+              Save a prompt and it becomes an immutable version. Write test cases once, with deterministic
+              checks. Run a version and theRedArmy compares it case by case with a baseline run, so you see
+              <em>regressed</em>, <em>fixed</em> and <em>still failing</em> instead of a wall of diffs. A CI
+              job can call the same API and fail the build on a regression.
+            </p>
+            <p class="note">
+              Mature tools exist (Promptfoo, Langfuse, Braintrust, LangSmith). theRedArmy is a focused
+              implementation of the core workflow, built to get the backend parts right.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Features -->
+      <section class="section alt" id="features">
+        <div class="wrap">
+          <p class="kicker">What it does</p>
+          <h2>Everything listed here is implemented and tested.</h2>
+          <div class="grid features">
+            <article>
+              <h3>Immutable prompt versions</h3>
+              <p>
+                Saving a prompt creates v1, v2, … A version fixes the template, system prompt, temperature and
+                token limit, and every run records which version it tested.
+              </p>
+            </article>
+            <article>
+              <h3>Deterministic checks</h3>
+              <p>
+                <code>contains</code>, <code>not_contains</code>, <code>equals</code>, <code>regex</code>,
+                <code>is_json</code>, <code>json_field_equals</code>, <code>min_length</code>,
+                <code>max_length</code>, <code>latency_under_ms</code>.
+              </p>
+            </article>
+            <article>
+              <h3>Background execution</h3>
+              <p>
+                A run becomes one job per test case. Workers claim jobs from PostgreSQL with
+                <code>FOR UPDATE SKIP LOCKED</code>, so several workers share the load without running a job
+                twice.
+              </p>
+            </article>
+            <article>
+              <h3>Retries that respect providers</h3>
+              <p>
+                429s, 5xx and timeouts are retried with exponential backoff and full jitter, honouring
+                <code>Retry-After</code>. Permanent errors are not retried.
+              </p>
+            </article>
+            <article>
+              <h3>Crash recovery</h3>
+              <p>
+                Jobs are leased. If a worker dies, a reaper hands its jobs to another worker, and a late write
+                from the dead worker is rejected by a fencing check.
+              </p>
+            </article>
+            <article>
+              <h3>Shared rate limiting</h3>
+              <p>
+                One token bucket per provider in Redis, updated atomically by a Lua script and respected by
+                every worker.
+              </p>
+            </article>
+            <article>
+              <h3>Run comparison</h3>
+              <p>Case by case against a baseline: regressed, fixed, still failing, added and removed.</p>
+            </article>
+            <article>
+              <h3>CI gate</h3>
+              <p>
+                API-key endpoint with <code>Idempotency-Key</code> support: a retried CI step gets the
+                original run back. With a baseline, only regressions fail the gate.
+              </p>
+            </article>
+            <article>
+              <h3>Providers</h3>
+              <p>
+                A built-in simulator (free, injects latency and failures) and any OpenAI-compatible API.
+                Exact-match response cache at temperature 0.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- How it works -->
+      <section class="section" id="how">
+        <div class="wrap">
+          <p class="kicker">How it works</p>
+          <h2>From a prompt edit to a pass/fail verdict.</h2>
+          <ol class="steps">
+            <li>
+              <span class="step-n">1</span>
+              <div>
+                <h3>Define</h3>
+                <p>
+                  Write a prompt template with <code>{{variables}}</code> and a test suite: each case supplies
+                  the variables and the checks its output must pass.
+                </p>
+              </div>
+            </li>
+            <li>
+              <span class="step-n">2</span>
+              <div>
+                <h3>Enqueue</h3>
+                <p>
+                  Starting a run inserts the run and one job per case in a single transaction and returns
+                  <code>202 Accepted</code>. The <code>run_cases</code> table is the queue.
+                </p>
+              </div>
+            </li>
+            <li>
+              <span class="step-n">3</span>
+              <div>
+                <h3>Execute</h3>
+                <p>
+                  Workers lease jobs, render the prompt, check the cache, take a rate-limit token, call the
+                  model, evaluate the checks and save the result, guarded so only the current lease holder can
+                  write.
+                </p>
+              </div>
+            </li>
+            <li>
+              <span class="step-n">4</span>
+              <div>
+                <h3>Compare and gate</h3>
+                <p>
+                  The worker that finishes the last job completes the run with one conditional update. The run
+                  is compared with its baseline, and the gate passes or fails.
+                </p>
+              </div>
+            </li>
+          </ol>
+
+          <figure class="shot shot-main">
+            <img
+              src="images/run-detail.png"
+              width="1360"
+              height="1197"
+              loading="lazy"
+              alt="Run page: 8 of 8 cases complete, 1 passed, 7 failed; gate failed because 7 cases regressed against the baseline. An expanded case shows the failed contains check, the prompt sent and the model output."
+            />
+            <figcaption>
+              A real run from the seeded demo data: the gate failed because 7 cases regressed.
+            </figcaption>
+          </figure>
+          <div class="shots">
+            <figure class="shot">
+              <img
+                src="images/compare.png"
+                width="1360"
+                height="1808"
+                loading="lazy"
+                alt="Comparison page listing each test case's status in the baseline run and the new run, grouped into regressed and still passing."
+              />
+              <figcaption>Comparing two prompt versions case by case.</figcaption>
+            </figure>
+            <figure class="shot">
+              <img
+                src="images/runs.png"
+                width="1360"
+                height="900"
+                loading="lazy"
+                alt="Runs page with a form to start a run and a history table of earlier runs with their pass counts and gate status."
+              />
+              <figcaption>Starting a run and the run history.</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <!-- Architecture -->
+      <section class="section alt" id="architecture">
+        <div class="wrap">
+          <p class="kicker">Architecture</p>
+          <h2>Two processes, one database, one cache.</h2>
+          <p class="section-lede">
+            The API and the workers are separate Node.js processes that share only PostgreSQL and Redis.
+            PostgreSQL is both the system of record and the job queue, so a run and its jobs are created
+            atomically.
+          </p>
+
+          <figure class="diagram">
+            <svg viewBox="0 0 880 330" role="img" aria-labelledby="arch-title arch-desc">
+              <title id="arch-title">theRedArmy architecture</title>
+              <desc id="arch-desc">
+                The browser UI and CI pipelines call the Express API. The API writes a run and one job per
+                test case to PostgreSQL in one transaction. Worker processes claim jobs from PostgreSQL with
+                FOR UPDATE SKIP LOCKED, take tokens from a Redis token bucket, call the LLM provider or
+                simulator, and write results and cache entries back to PostgreSQL.
+              </desc>
+              <defs>
+                <marker
+                  id="arrow"
+                  viewBox="0 0 10 10"
+                  refX="9"
+                  refY="5"
+                  markerWidth="7"
+                  markerHeight="7"
+                  orient="auto"
+                >
+                  <path d="M0 0L10 5L0 10z" class="d-arrowhead" />
+                </marker>
+              </defs>
+              <g class="d-node">
+                <rect x="20" y="40" width="150" height="56" rx="8" />
+                <text x="95" y="73">Browser UI</text>
+              </g>
+              <g class="d-node">
+                <rect x="20" y="150" width="150" height="56" rx="8" />
+                <text x="95" y="175">CI pipeline</text>
+                <text x="95" y="192" class="d-sub">API key</text>
+              </g>
+              <g class="d-node d-strong">
+                <rect x="250" y="90" width="170" height="66" rx="8" />
+                <text x="335" y="118">API process</text>
+                <text x="335" y="137" class="d-sub">Express 5 · zod</text>
+              </g>
+              <g class="d-node d-db">
+                <rect x="500" y="80" width="170" height="86" rx="8" />
+                <text x="585" y="112">PostgreSQL</text>
+                <text x="585" y="131" class="d-sub">data + job queue</text>
+                <text x="585" y="148" class="d-sub">(run_cases)</text>
+              </g>
+              <g class="d-node d-strong">
+                <rect x="500" y="236" width="170" height="66" rx="8" />
+                <text x="585" y="264">Worker processes</text>
+                <text x="585" y="283" class="d-sub">1…n, concurrent</text>
+              </g>
+              <g class="d-node">
+                <rect x="250" y="240" width="170" height="58" rx="8" />
+                <text x="335" y="265">Redis</text>
+                <text x="335" y="283" class="d-sub">token bucket (Lua)</text>
+              </g>
+              <g class="d-node">
+                <rect x="730" y="236" width="130" height="66" rx="8" />
+                <text x="795" y="264">LLM provider</text>
+                <text x="795" y="283" class="d-sub">or simulator</text>
+              </g>
+
+              <path d="M170 68 C210 68 215 110 248 115" class="d-edge" marker-end="url(#arrow)" />
+              <path d="M170 178 C210 178 215 140 248 135" class="d-edge" marker-end="url(#arrow)" />
+              <path d="M420 123 L498 123" class="d-edge" marker-end="url(#arrow)" />
+              <text x="459" y="113" class="d-label">1 txn</text>
+              <path d="M570 234 L570 168" class="d-edge" marker-end="url(#arrow)" />
+              <path d="M600 168 L600 234" class="d-edge" marker-end="url(#arrow)" />
+              <text x="610" y="206" class="d-label d-left">results, cache</text>
+              <text x="560" y="206" class="d-label d-right">SKIP LOCKED</text>
+              <path d="M498 269 L422 269" class="d-edge" marker-end="url(#arrow)" />
+              <path d="M670 269 L728 269" class="d-edge" marker-end="url(#arrow)" />
+            </svg>
+          </figure>
+
+          <div class="grid notes">
+            <div>
+              <h3>Transactional enqueue</h3>
+              <p>
+                The run row and one job per case are inserted together, so there is no window where one exists
+                without the other.
+              </p>
+            </div>
+            <div>
+              <h3>Leases and fencing</h3>
+              <p>
+                A claimed job carries <code>locked_by</code> and <code>lease_expires_at</code>. Writes check
+                both, so a worker that lost its lease cannot overwrite the new owner's result.
+              </p>
+            </div>
+            <div>
+              <h3>Exactly-one finalizer</h3>
+              <p>
+                Completing a run is a conditional <code>UPDATE … WHERE NOT EXISTS</code> unfinished jobs;
+                concurrent workers race safely and only one wins.
+              </p>
+            </div>
+            <div>
+              <h3>Idempotent CI requests</h3>
+              <p>
+                A unique index on <code>(project_id, idempotency_key)</code> plus a request hash: same key and
+                body returns the original run; same key, different body is a <code>422</code>.
+              </p>
+            </div>
+          </div>
+          <p class="more">
+            Sequence diagrams, the security model and the trade-offs are in
+            <a href="https://github.com/Ayush-o1/theRedArmy/blob/main/docs/architecture.md"
+              >architecture.md</a
+            >
+            and <a href="https://github.com/Ayush-o1/theRedArmy/blob/main/docs/decisions.md">decisions.md</a>.
+          </p>
+        </div>
+      </section>
+
+      <!-- Get started -->
+      <section class="section" id="get-started">
+        <div class="wrap two-col">
+          <div>
+            <p class="kicker">Get started</p>
+            <h2>Run it locally in a few minutes.</h2>
+            <p>
+              Requires Node.js 22.9+ and Docker (or your own PostgreSQL and Redis). The seed script creates a
+              demo project whose v2 prompt regresses, so you can see the whole flow immediately.
+            </p>
+            <pre class="code"><code>git clone https://github.com/Ayush-o1/theRedArmy.git
+cd theRedArmy &amp;&amp; npm install
+
+docker compose up -d redis postgres
+cp .env.example .env    <span class="c-mute"># then set ENCRYPTION_KEY:</span>
+                        <span class="c-mute"># openssl rand -base64 32</span>
+npm run db:deploy
+npm run db:seed         <span class="c-mute"># optional demo data</span>
+
+npm start               <span class="c-mute"># http://localhost:3000</span>
+npm run worker          <span class="c-mute"># second terminal</span></code></pre>
+            <p class="more">
+              Full guide with troubleshooting:
+              <a href="https://github.com/Ayush-o1/theRedArmy/blob/main/docs/setup.md">setup.md</a>.
+            </p>
+          </div>
+          <div>
+            <p class="kicker">Tested</p>
+            <h2>Real databases, real races.</h2>
+            <p>
+              The suite runs against real PostgreSQL and Redis, not mocks. Integration tests reproduce the
+              races the design guards against: two workers claiming the same run, a crashed worker's job being
+              reclaimed, concurrent finalization and concurrent idempotent requests. Playwright drives full
+              journeys in Chromium.
+            </p>
+            <pre class="code"><code>npm test           <span class="c-mute"># unit + integration</span>
+npm run test:e2e   <span class="c-mute"># Playwright, Chromium</span>
+npm run lint &amp;&amp; npm run format:check</code></pre>
+            <p>
+              GitHub Actions runs lint, formatting, all test levels and a production dependency audit on every
+              pull request and every push to <code>main</code>.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Live demo -->
+      <section class="section demo" id="demo">
+        <div class="wrap demo-inner">
+          <div>
+            <p class="kicker">Live demo</p>
+            <h2>The real application, deployed.</h2>
+            <p>
+              The same code runs at
+              <a href="https://theredarmy-app.onrender.com/">theredarmy-app.onrender.com</a>: API and worker
+              in one container on Render, PostgreSQL on Supabase, Redis on Render Key Value. Create an
+              account, add the built-in simulator as a provider, write a prompt and a suite, and start a run.
+            </p>
+            <ul class="caveats">
+              <li>
+                It runs on free tiers. After a period without traffic it sleeps, and the first request can
+                take up to a minute.
+              </li>
+              <li>Anyone can sign up. Do not enter real provider API keys or confidential prompts.</li>
+              <li>It is a demo: no availability guarantee, and data may be reset.</li>
+            </ul>
+          </div>
+          <a class="btn btn-primary btn-lg" href="https://theredarmy-app.onrender.com/"
+            >Open the live demo →</a
+          >
+        </div>
+      </section>
+
+      <!-- Docs -->
+      <section class="section" id="docs">
+        <div class="wrap">
+          <p class="kicker">Documentation</p>
+          <h2>Written for people who will read the code.</h2>
+          <div class="grid docs">
+            <a href="https://github.com/Ayush-o1/theRedArmy/blob/main/docs/architecture.md">
+              <b>Architecture</b
+              ><span>Components, request flows, the job queue, error handling, security.</span>
+            </a>
+            <a href="https://github.com/Ayush-o1/theRedArmy/blob/main/docs/decisions.md">
+              <b>Design decisions</b><span>Alternatives considered and the trade-offs taken.</span>
+            </a>
+            <a href="https://github.com/Ayush-o1/theRedArmy/blob/main/docs/database.md">
+              <b>Database</b><span>Schema, constraints, indexes and why.</span>
+            </a>
+            <a href="https://github.com/Ayush-o1/theRedArmy/blob/main/docs/api.md">
+              <b>API reference</b><span>Every endpoint, including the CI API.</span>
+            </a>
+            <a href="https://github.com/Ayush-o1/theRedArmy/blob/main/docs/setup.md">
+              <b>Setup</b><span>Local setup, tests, Docker, troubleshooting.</span>
+            </a>
+            <a href="https://github.com/Ayush-o1/theRedArmy/blob/main/docs/configuration.md">
+              <b>Configuration</b><span>Every environment variable.</span>
+            </a>
+            <a href="https://github.com/Ayush-o1/theRedArmy/blob/main/docs/deployment.md">
+              <b>Deployment</b><span>How the live demo is hosted, and how to host your own.</span>
+            </a>
+            <a href="https://github.com/Ayush-o1/theRedArmy/blob/main/docs/ci-cd.md">
+              <b>CI and gates</b><span>The pipeline, and a GitHub Actions gate job.</span>
+            </a>
+            <a href="https://github.com/Ayush-o1/theRedArmy/blob/main/docs/testing.md">
+              <b>Testing</b><span>Strategy, commands and coverage.</span>
+            </a>
+            <a href="https://github.com/Ayush-o1/theRedArmy/blob/main/docs/learning-guide.md">
+              <b>Learning guide</b><span>The project explained from first principles.</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Limits -->
+      <section class="section alt" id="limits">
+        <div class="wrap two-col">
+          <div>
+            <p class="kicker">Known limitations</p>
+            <h2>What it does not do (yet).</h2>
+          </div>
+          <ul class="limits">
+            <li>Checks are deterministic only: no LLM-as-judge or semantic similarity.</li>
+            <li>One owner per project; no teams or roles.</li>
+            <li>Real models through OpenAI-compatible APIs only.</li>
+            <li>Workers poll PostgreSQL every second when idle.</li>
+            <li>The SSRF guard has a known DNS-rebinding gap.</li>
+            <li>No password reset or email verification. No external security audit or load test.</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap footer-inner">
+        <div>
+          <a class="brand" href="#top"
+            ><img src="favicon.svg" alt="" width="20" height="20" /><span>theRedArmy</span></a
+          >
+          <p>Self-hosted regression testing for LLM prompts.</p>
+        </div>
+        <nav aria-label="Project links">
+          <a href="https://github.com/Ayush-o1/theRedArmy">Source code</a>
+          <a href="https://github.com/Ayush-o1/theRedArmy#readme">README</a>
+          <a href="https://github.com/Ayush-o1/theRedArmy/blob/main/CONTRIBUTING.md">Contributing</a>
+          <a href="https://github.com/Ayush-o1/theRedArmy/blob/main/SECURITY.md">Security</a>
+          <a href="https://github.com/Ayush-o1/theRedArmy/blob/main/LICENSE">MIT License</a>
+        </nav>
+        <p class="footer-meta">
+          Built and maintained by <a href="https://github.com/Ayush-o1">Ayush kumar</a>.
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>
