@@ -39,6 +39,11 @@ export function createApp() {
           connectSrc: ["'self'"],
           objectSrc: ["'none'"],
           frameAncestors: ["'none'"],
+          // helmet adds upgrade-insecure-requests by default. Over plain HTTP
+          // (local development, a LAN install) Safari/WebKit then rewrites
+          // every asset to https:// and the app does not load. Only send it
+          // in production, which is served over HTTPS.
+          upgradeInsecureRequests: config.isProduction ? [] : null,
         },
       },
     }),
