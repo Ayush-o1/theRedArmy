@@ -9,3 +9,6 @@ test-results/
 .DS_Store
 *.log
 .vscode/
+
+# Website build output (screenshots are copied in from docs/images at build time)
+site/images/
