@@ -6,7 +6,13 @@ import AxeBuilder from '@axe-core/playwright';
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 async function expectNoAxeViolations(page, name) {
-  const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  const builder = new AxeBuilder({ page }).withTags(WCAG_TAGS);
+  // axe's default mode opens and closes a helper page to assemble results; in
+  // CI's Firefox the next action on the original page then crashed it.
+  // Legacy mode runs entirely inside the page under test. Its limitation
+  // (cross-origin iframes) does not apply: the app has no iframes.
+  if (page.context().browser()?.browserType().name() === 'firefox') builder.setLegacyMode(true);
+  const { violations } = await builder.analyze();
   const summary = violations.map(
     (v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
   );
